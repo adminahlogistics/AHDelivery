@@ -141,14 +141,6 @@
   background: var(--admin-line);
 }
 
-.admin-profile {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 16px 10px 0;
-  font-size: 12px;
-}
-
 .admin-main {
   min-width: 0;
   flex: 1;

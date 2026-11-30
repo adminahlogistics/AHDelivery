@@ -27,6 +27,206 @@ body {
   font-size: 15px;
 }
 
+.rider-loader {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255, 227, 213, 0.62), transparent 45%),
+    linear-gradient(145deg, #fff 5%, #fff8f5 100%);
+  inset: 0;
+}
+
+.rider-loader-card {
+  position: relative;
+  z-index: 1;
+  width: min(440px, calc(100% - 40px));
+  padding: 38px 28px 42px;
+  border: 1px solid rgba(232, 61, 88, 0.1);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 24px 70px rgba(72, 39, 43, 0.1);
+  text-align: center;
+  backdrop-filter: blur(12px);
+}
+
+.rider-loader-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: 1.1px;
+}
+
+.rider-loader-brand > span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(140deg, var(--accent) 0%, #fb7a52 58%, var(--orange));
+  color: #fff;
+  font-size: 16px;
+}
+
+.rider-loader-route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 42px;
+  margin: 28px 0 20px;
+}
+
+.rider-loader-route span {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(240, 78, 94, 0.16);
+  animation: rider-route-pulse 1.4s ease-in-out infinite;
+}
+
+.rider-loader-route span + span::before {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  width: 36px;
+  border-top: 2px dashed #f3b3a5;
+  content: "";
+}
+
+.rider-loader-route span:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.rider-loader-route span:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+.rider-loader-card h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(20px, 4vw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.rider-loader-card p {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.rider-loader-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.rider-loader-road {
+  position: absolute;
+  z-index: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 94px;
+  overflow: hidden;
+  background: linear-gradient(180deg, transparent 0 28%, #f0f1f3 28% 100%);
+}
+
+.rider-loader-road::before {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 48px;
+  background: #292d36;
+  content: "";
+}
+
+.rider-loader-road::after {
+  position: absolute;
+  right: 0;
+  bottom: 21px;
+  left: 0;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.72) 0 34px,
+    transparent 34px 68px
+  );
+  content: "";
+}
+
+.rider-loader-bike {
+  position: absolute;
+  bottom: 25px;
+  left: -88px;
+  z-index: 1;
+  color: var(--accent);
+  font-size: 48px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.2));
+  animation: rider-cross-screen 7s linear infinite;
+}
+
+.rider-loader-bike-middle {
+  bottom: 26px;
+  color: var(--orange);
+  font-size: 40px;
+  animation-delay: -2.4s;
+  animation-duration: 8s;
+}
+
+.rider-loader-bike-last {
+  bottom: 26px;
+  color: #fff;
+  font-size: 34px;
+  animation-delay: -5.2s;
+  animation-duration: 9s;
+}
+
+@keyframes rider-cross-screen {
+  from {
+    transform: translateX(0) translateY(0);
+  }
+  25% {
+    transform: translateX(25vw) translateY(-2px);
+  }
+  50% {
+    transform: translateX(50vw) translateY(1px);
+  }
+  75% {
+    transform: translateX(75vw) translateY(-2px);
+  }
+  to {
+    transform: translateX(calc(100vw + 110px)) translateY(0);
+  }
+}
+
+@keyframes rider-route-pulse {
+  0%,
+  100% {
+    transform: scale(0.82);
+    opacity: 0.58;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
 ::selection {
   background: #ffe1d1;
   color: var(--ink);
@@ -99,9 +299,13 @@ body {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  gap: 8px;
 }
 
 .header-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--line);
@@ -110,6 +314,7 @@ body {
   color: var(--ink);
   cursor: pointer;
   font: inherit;
+  white-space: nowrap;
 }
 
 .header-login:hover {
@@ -2165,6 +2370,11 @@ body {
     margin-left: auto;
   }
 
+  .header-login {
+    min-height: 38px;
+    padding: 0 10px;
+  }
+
   .mobile-nav {
     position: relative;
     display: block;
@@ -2574,6 +2784,23 @@ body {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .rider-loader-bike,
+  .rider-loader-route span {
+    animation: none;
+  }
+
+  .rider-loader-bike-lead {
+    left: 18%;
+  }
+
+  .rider-loader-bike-middle {
+    left: 48%;
+  }
+
+  .rider-loader-bike-last {
+    left: 76%;
   }
 }
 

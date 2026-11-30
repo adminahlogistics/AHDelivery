@@ -44,9 +44,6 @@ Requirements: Node.js/npm and a MongoDB database.
    and back it up securely. Losing or changing it makes saved rider onboarding
    details and rider documents unreadable.
 
-   Do not commit environment files or credentials. Existing environment files
-   are not modified by the app setup.
-
 3. Start the development server:
 
    ```bash
@@ -55,17 +52,16 @@ Requirements: Node.js/npm and a MongoDB database.
 
 4. Open [http://localhost:3000](http://localhost:3000). The back office is at
    `/admin`, customer records at `/admin/customers`, and rider profile
-   management at `/admin/riders`. The rider portal at `/rider` is temporarily
-   disabled. The homepage header links to the back office.
+   management at `/admin/riders`. The homepage header links to the back
+   office. The rider portal at `/rider` is temporarily disabled.
 
-## Demo-mode limitations
+## Access and demo-mode limitations
 
-The admin interface and its operational APIs are intentionally available
-without authentication only when `NODE_ENV=development`. The rider portal and
-its operational APIs are currently disabled. If re-enabled, the rider selector
-is only a way to exercise the delivery workflow; it does not authenticate a
-rider. Do not expose a development server or demo back office to the public
-internet.
+Admin API actions are available in development only; outside development,
+they return 503 until authentication is configured. Rider authentication is
+not enabled, and the rider portal and its operational APIs remain disabled.
+Do not re-enable rider access until rider profiles are linked to users and
+server-side rider ownership checks are implemented.
 
 Demo checkout marks sender-paid deliveries in an order as paid in the local
 database. A rider's recipient payment link can also mark one pay-on-delivery
@@ -84,18 +80,13 @@ onboarding editor shows only the last four digits of saved BVN/NIN values. NIN
 submission requires an accompanying slip. Submitted proof-of-address documents
 and NIN slips are reviewed from **Requests → Approvals** in the admin back
 office. Replacing a document sends it back to pending approval. Keep the local
-demo private; production use still requires real admin authentication and
-authorization.
+demo private. Configure authentication and authorization before production.
 
 ## Production requirements
 
-There is no production authentication provider configured. Admin pages show an
-unavailable state, and privileged admin/rider API operations return HTTP 503
-outside development. The rider portal is currently disabled in all
-environments. Do not deploy these workflows until a real server-verified
-authentication provider and role/ownership checks have been integrated. Demo
-payment is also disabled outside development; configure a real payment gateway
-and verify provider callbacks before accepting payments.
+The rider portal is currently disabled in all environments.
+Demo payment is also disabled outside development; configure a real payment
+gateway and verify provider callbacks before accepting payments.
 
 Set `MONGODB_URI` to the production MongoDB connection string using the hosting
 platform's secret/environment-variable manager. Do not commit it. The app does

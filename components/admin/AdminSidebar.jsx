@@ -85,10 +85,6 @@ export default function AdminSidebar() {
           <FaCog aria-hidden="true" />
           <span>Account settings</span>
         </div>
-        <div className="admin-profile">
-          <span className="admin-customer-avatar" aria-hidden="true">D</span>
-          <span>Local demo</span>
-        </div>
       </div>
     </aside>
   );
