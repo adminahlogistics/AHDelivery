@@ -18,6 +18,7 @@ const links = [
   { label: "Services", href: "/#services" },
   { label: "About", href: "/about" },
   { label: "FAQs", href: "/#faq" },
+  { label: "For riders", href: "/rider-signup" },
 ];
 
 export default function LandingHeader() {
@@ -26,7 +27,6 @@ export default function LandingHeader() {
       <div className="header-inner">
         <Brand />
         <nav className="desktop-nav" aria-label="Main navigation">
-          <Link href="/">Home</Link>
           {links.map(({ label, href }) => (
             <Link href={href} key={label}>
               {label}
@@ -36,8 +36,8 @@ export default function LandingHeader() {
             Back office
           </Link>
         </nav>
-        <Link className="button button-small header-cta" href="/#booking">
-          Download App <FaArrowRight aria-hidden="true" />
+        <Link className="button button-small header-cta" href="/register">
+          Get started <FaArrowRight aria-hidden="true" />
         </Link>
         <details className="mobile-nav">
           <summary aria-label="Open navigation menu">
@@ -46,7 +46,6 @@ export default function LandingHeader() {
             <span />
           </summary>
           <nav aria-label="Mobile navigation">
-            <Link href="/">Home</Link>
             {links.map(({ label, href }) => (
               <Link href={href} key={label}>
                 {label}
@@ -54,6 +53,7 @@ export default function LandingHeader() {
             ))}
             <Link href="/admin">Back office</Link>
             <Link href="/#booking">Book a delivery</Link>
+            <Link href="/register">Get started</Link>
           </nav>
         </details>
       </div>

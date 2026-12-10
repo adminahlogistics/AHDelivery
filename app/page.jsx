@@ -6,6 +6,7 @@ import {
   FaGlobeAfrica,
   FaHeadset,
   FaMapMarkerAlt,
+  FaMotorcycle,
   FaShieldAlt,
   FaShippingFast,
   FaStore,
@@ -112,7 +113,7 @@ const faqs = [
   {
     question: "How do I arrange a delivery?",
     answer:
-      "Get in touch with our team using the WhatsApp button on this page. We’ll help you choose the right service and arrange the next steps.",
+      "Use the Book a delivery form to share your pickup, recipient, and parcel details. Our team will take it from there.",
   },
   {
     question: "Can I send a parcel from my home or office?",
@@ -171,27 +172,27 @@ export default function Home() {
               DELIVERY THAT MOVES WITH YOU
             </span>
             <h1>
-              Good things are
+              Send it our way.
               <br />
-              <span>on their way.</span>
+              <span>We’ll take it from here.</span>
             </h1>
             <p className="hero-description">
-              From a little something across town to the next big step for your
-              business, we make every delivery feel simple.
+              From a parcel across town to regular business deliveries, book a
+              pickup and let our team handle the handoff.
             </p>
             <div className="hero-actions">
               <div id="booking">
                 <BookDeliveryDialog />
               </div>
-              <a className="text-link" href="#about">
-                How we work <FaArrowRight aria-hidden="true" />
-              </a>
+              <Link className="text-link" href="/register">
+                New to AH? Get started <FaArrowRight aria-hidden="true" />
+              </Link>
             </div>
             <div className="hero-assurance">
               <span className="assurance-icon">
                 <FaCheck aria-hidden="true" />
               </span>
-              <span>Thoughtful service, from pickup to delivery</span>
+              <span>Care from pickup to delivery</span>
             </div>
           </div>
 
@@ -261,6 +262,47 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="audience-section page-section" id="join-ah">
+        <div className="section-container">
+          <SectionHeading
+            eyebrow="YOUR NEXT MOVE"
+            title="Send a parcel. Or ride with the team."
+            description="Whether you’re sending something important or ready to earn on the road, there’s a place for you at AH."
+            centered
+          />
+          <div className="audience-grid">
+            <article className="audience-card">
+              <span className="audience-icon">
+                <FaBoxOpen aria-hidden="true" />
+              </span>
+              <span className="audience-eyebrow">FOR CUSTOMERS</span>
+              <h3>Make sending feel simple.</h3>
+              <p>
+                Create your AH account, arrange a pickup, and let us take your
+                parcel from here to there.
+              </p>
+              <Link className="button audience-button" href="/register">
+                Get your delivery moving <FaArrowRight aria-hidden="true" />
+              </Link>
+            </article>
+            <article className="audience-card audience-card-rider">
+              <span className="audience-icon">
+                <FaMotorcycle aria-hidden="true" />
+              </span>
+              <span className="audience-eyebrow">FOR RIDERS</span>
+              <h3>Turn your route into opportunity.</h3>
+              <p>
+                Join the team bringing parcels safely home, one delivery at a
+                time.
+              </p>
+              <Link className="button audience-button" href="/rider-signup">
+                Ride with AH <FaArrowRight aria-hidden="true" />
+              </Link>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section className="gallery-section page-section">
         <div className="section-container">
           <SectionHeading
@@ -291,8 +333,8 @@ export default function Home() {
               title="Here for the handoff, and everything around it."
               description="Great delivery is about more than getting from A to B. It’s about trust, clear communication, and knowing someone’s taking care of it."
             />
-            <a className="button" href="#contact">
-              Get to know us <FaArrowRight aria-hidden="true" />
+            <a className="button" href="#join-ah">
+              Find your place at AH <FaArrowRight aria-hidden="true" />
             </a>
           </div>
           <div className="benefit-list">
@@ -340,9 +382,9 @@ export default function Home() {
             <h2>Let’s get it moving.</h2>
             <p>Tell us what you need delivered. We’ll help with the rest.</p>
           </div>
-          <a className="button button-light" href="#contact">
-            Talk to our team <FaArrowRight aria-hidden="true" />
-          </a>
+          <Link className="button button-light" href="/#booking">
+            Arrange a pickup <FaArrowRight aria-hidden="true" />
+          </Link>
         </div>
       </section>
 
@@ -354,7 +396,7 @@ export default function Home() {
             <a href="#services">Services</a>
             <a href="#about">About</a>
             <a href="#faq">FAQs</a>
-            <a href="#contact">Contact</a>
+            <a href="#join-ah">Join AH</a>
           </div>
           <span className="copyright">
             © AH Delivery. All rights reserved.
