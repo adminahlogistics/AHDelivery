@@ -20,7 +20,11 @@ const getCustomerOnboardingProgress = (customer) => {
 };
 
 const getCustomerProfileStatus = (customer) =>
-  customer?.blocked ? "Blocked" : "Active";
+  customer?.blocked
+    ? "Blocked"
+    : customer?.registered && customer.emailVerified === false
+      ? "Email pending"
+      : "Active";
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -63,7 +67,7 @@ export default function CustomersPage() {
     const search = query.trim().toLowerCase();
     if (!search) return customers;
     return customers.filter((customer) =>
-      [customer.name, customer.phone, customer.lastOrderReference]
+      [customer.name, customer.phone, customer.email, customer.lastOrderReference]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(search))
     );
@@ -140,7 +144,7 @@ export default function CustomersPage() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name, phone, or order"
+            placeholder="Search name, email, phone, or order"
             aria-label="Search customers"
           />
         </label>
@@ -155,7 +159,7 @@ export default function CustomersPage() {
             <div className="customer-arrangement">
               <div className="customer-arrangement-header" aria-hidden="true">
                 <span className="customer-col customer-col-name">Customer name</span>
-                <span className="customer-col customer-col-status">Onboarding status</span>
+                <span className="customer-col customer-col-status">Delivery completion</span>
                 <span className="customer-col customer-col-profile">Profile status</span>
                 <span className="customer-col customer-col-date">Reg date</span>
                 <span className="customer-col customer-col-menu" aria-hidden="true" />
@@ -164,12 +168,19 @@ export default function CustomersPage() {
               {visibleCustomers.map((customer) => {
                 const onboardingProgress = getCustomerOnboardingProgress(customer);
                 const profileStatus = getCustomerProfileStatus(customer);
+                const hasDeliveryHistory = customer.deliveryCount > 0;
+                const CustomerRow = hasDeliveryHistory ? Link : "div";
 
                 return (
-                  <div className="customer-arrangement-row" key={customer.phone}>
-                    <Link
+                  <div
+                    className="customer-arrangement-row"
+                    key={customer.phone || customer.accountId || customer.email}
+                  >
+                    <CustomerRow
                       className="customer-row-link"
-                      href={`/admin/customers/${encodeURIComponent(customer.phone)}`}
+                      {...(hasDeliveryHistory
+                        ? { href: `/admin/customers/${encodeURIComponent(customer.phone)}` }
+                        : {})}
                     >
                       <div className="customer-col customer-col-name">
                         <div className="customer-name-wrap">
@@ -178,7 +189,8 @@ export default function CustomersPage() {
                           </span>
                           <div className="customer-name-meta">
                             <strong>{customer.name || "Unnamed customer"}</strong>
-                            <span>{customer.phone || "No phone"}</span>
+                            <span>{customer.phone || customer.email || "No contact details"}</span>
+                            {customer.phone && customer.email && <span>{customer.email}</span>}
                           </div>
                         </div>
                       </div>
@@ -196,8 +208,9 @@ export default function CustomersPage() {
                       <div className="customer-col customer-col-date">
                         {formatCustomerDate(customer.createdAt)}
                       </div>
-                    </Link>
+                    </CustomerRow>
 
+                    {customer.phone && (
                     <div className="customer-menu-wrap">
                       <button
                         aria-expanded={openMenuPhone === customer.phone}
@@ -215,12 +228,14 @@ export default function CustomersPage() {
                       </button>
                       {openMenuPhone === customer.phone && (
                         <div className="customer-action-menu">
-                          <Link
-                            href={`/admin/customers/${encodeURIComponent(customer.phone)}`}
-                            onClick={() => setOpenMenuPhone("")}
-                          >
-                            View profile
-                          </Link>
+                          {customer.deliveryCount > 0 && (
+                            <Link
+                              href={`/admin/customers/${encodeURIComponent(customer.phone)}`}
+                              onClick={() => setOpenMenuPhone("")}
+                            >
+                              View profile
+                            </Link>
+                          )}
                           <button
                             disabled={updatingPhone === customer.phone}
                             onClick={() => updateBlockStatus(customer)}
@@ -231,6 +246,7 @@ export default function CustomersPage() {
                         </div>
                       )}
                     </div>
+                    )}
                   </div>
                 );
               })}
@@ -242,7 +258,7 @@ export default function CustomersPage() {
               <span className="admin-empty-icon"><FaUsers aria-hidden="true" /></span>
               <h3>{query ? "No matching customers" : "No customers yet"}</h3>
               <p>
-                Customers will appear here after they place a delivery order.
+                Customers will appear here after they create an account.
               </p>
             </div>
           )

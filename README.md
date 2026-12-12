@@ -35,8 +35,13 @@ Requirements: Node.js/npm and a MongoDB database.
 
    ```text
    MONGODB_URI=mongodb://127.0.0.1:27017/ah_parcel_delivery
+   MONGODB_DB_NAME=ah_parcel_delivery
    RIDER_PII_ENCRYPTION_KEY=<base64-encoded 32-byte key>
    ```
+
+   `MONGODB_DB_NAME` selects the database explicitly, including when the
+   connection URI does not include a database path. It defaults to
+   `ah_parcel_delivery`.
 
    Generate the encryption key with
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
@@ -69,8 +74,10 @@ delivery as paid in the local demo. Neither flow contacts a payment provider
 or charges money. Rider kilometers are manually entered per completed trip
 leg; they are not GPS-tracked or independently verified. Guest bookings are
 identified by an idempotency key
-and are not associated with a customer login. Customer records are derived
-from delivery senders' phone numbers, not customer accounts.
+and are not associated with a customer login. The customer list combines
+registered customer accounts from the `users` collection with delivery senders
+and their order history. Both collections must be in the database selected by
+`MONGODB_DB_NAME`.
 Rider profiles are operational MongoDB records; creating one does not email an
 invitation or create a login account.
 
@@ -88,9 +95,11 @@ The rider portal is currently disabled in all environments.
 Demo payment is also disabled outside development; configure a real payment
 gateway and verify provider callbacks before accepting payments.
 
-Set `MONGODB_URI` to the production MongoDB connection string using the hosting
-platform's secret/environment-variable manager. Do not commit it. The app does
-not run destructive database migrations.
+Set `MONGODB_URI` and `MONGODB_DB_NAME` using the hosting platform's
+secret/environment-variable manager. Set `MONGODB_DB_NAME` to the database
+used by the auth backend (for this project, `ah_parcel_delivery`). Do not
+commit the connection string. The app does not run destructive database
+migrations.
 
 ## Useful commands
 
