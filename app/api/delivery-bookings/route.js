@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import connectDB from "@/config/db";
 import { requireRole } from "@/lib/accessControl";
+import { getCustomerSession } from "@/lib/customerSession";
 import { DELIVERY_HUBS } from "@/config/deliveryHubs";
 import { PARCEL_CATEGORIES } from "@/config/parcelCategories";
 import { normalizeCustomerPhone } from "@/lib/customerIdentity";
@@ -359,7 +360,6 @@ export async function POST(request) {
           paymentResponsibility: "sender",
         },
       ];
-  const bookingOwnerId = `guest:${idempotencyKey}`;
   const deliveries = rawDeliveries.map((delivery) => ({
     deliveryAddress: readText(delivery?.deliveryAddress, 240),
     recipientName: readText(delivery?.recipient?.name, 100),
@@ -408,6 +408,8 @@ export async function POST(request) {
   try {
     await connectDB();
 
+    const customer = await getCustomerSession();
+    const bookingOwnerId = customer?.id || `guest:${idempotencyKey}`;
     const batchReference = `AHB-${createHash("sha256")
       .update(`${bookingOwnerId}:${idempotencyKey}`)
       .digest("hex")

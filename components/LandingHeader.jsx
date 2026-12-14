@@ -94,6 +94,9 @@ export default function LandingHeader() {
           <span>{user.email}</span>
           {user.role && <small>{user.role}</small>}
         </div>
+        <Link className="header-profile-link" href="/profile">
+          My account
+        </Link>
         <div className="header-wallet">
           <FaWallet aria-hidden="true" />
           <span>
