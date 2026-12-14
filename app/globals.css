@@ -259,6 +259,7 @@ body {
 }
 
 .header-inner {
+  position: relative;
   display: flex;
   height: 78px;
   align-items: center;
@@ -320,6 +321,143 @@ body {
 .header-login:hover {
   border-color: var(--accent);
   color: var(--accent-deep);
+}
+
+.header-account-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.header-account-menu > summary {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.header-account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.header-account-menu > summary > svg {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.header-user-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff0ef;
+  color: var(--accent-deep);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.header-account-name {
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-profile {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 25;
+  width: 270px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 35px rgba(32, 35, 44, 0.12);
+}
+
+.header-profile-identity {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.header-profile-identity strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.header-profile-identity span,
+.header-profile-identity small {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.header-profile-identity small {
+  text-transform: capitalize;
+}
+
+.header-wallet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  color: var(--accent-deep);
+}
+
+.header-wallet > svg {
+  font-size: 15px;
+}
+
+.header-wallet span {
+  display: grid;
+  gap: 4px;
+}
+
+.header-wallet small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.header-wallet strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.header-logout {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.header-logout:hover {
+  color: var(--accent-deep);
+}
+
+.header-session-error {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: 32px;
+  color: #b42332;
+  font-size: 10px;
 }
 
 .desktop-nav {
@@ -2653,6 +2791,15 @@ body {
 
   .header-account {
     margin-left: auto;
+  }
+
+  .header-account-menu > summary {
+    min-height: 38px;
+    gap: 6px;
+  }
+
+  .header-account-name {
+    display: none;
   }
 
   .header-login {

@@ -1,5 +1,3 @@
-import { NextResponse } from "next/server";
-
 const VERIFY_ENDPOINT = "https://ahlogisticsbe.onrender.com/api/auth/verify-email";
 
 export async function POST(request) {
@@ -46,25 +44,7 @@ export async function POST(request) {
     };
   }
 
-  const { accessToken, refreshToken, ...publicResult } =
+  const { accessToken: _accessToken, refreshToken: _refreshToken, ...publicResult } =
     result && typeof result === "object" && !Array.isArray(result) ? result : {};
-  const response = NextResponse.json(publicResult, { status: upstream.status });
-
-  if (upstream.ok && result?.success === true) {
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    };
-
-    if (typeof accessToken === "string" && accessToken) {
-      response.cookies.set("ah_access_token", accessToken, cookieOptions);
-    }
-    if (typeof refreshToken === "string" && refreshToken) {
-      response.cookies.set("ah_refresh_token", refreshToken, cookieOptions);
-    }
-  }
-
-  return response;
+  return Response.json(publicResult, { status: upstream.status });
 }

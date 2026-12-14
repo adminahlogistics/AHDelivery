@@ -1,5 +1,14 @@
+"use client";
+
 import Link from "next/link";
-import { FaArrowRight, FaShippingFast } from "react-icons/fa";
+import { useEffect, useState } from "react";
+import {
+  FaArrowRight,
+  FaChevronDown,
+  FaShippingFast,
+  FaSignOutAlt,
+  FaWallet,
+} from "react-icons/fa";
 
 function Brand() {
   return (
@@ -22,6 +31,84 @@ const links = [
 ];
 
 export default function LandingHeader() {
+  const [user, setUser] = useState(null);
+  const [sessionError, setSessionError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Could not check your account.");
+        }
+        if (active && result.authenticated) setUser(result.user);
+      })
+      .catch((error) => {
+        if (active) {
+          setSessionError(error.message || "Account status is unavailable.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const logOut = async () => {
+    setSessionError("");
+
+    try {
+      const response = await fetch("/api/auth/session", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.message || "Could not log out. Please try again.");
+      }
+      setUser(null);
+    } catch (error) {
+      setSessionError(error.message || "Could not log out. Please try again.");
+    }
+  };
+
+  const accountControl = user ? (
+    <details className="header-account-menu">
+      <summary aria-label={`Account menu for ${user.name}`}>
+        <span className="header-user-icon" aria-hidden="true">
+          {user.name.charAt(0).toUpperCase()}
+        </span>
+        <span className="header-account-name">{user.name}</span>
+        <FaChevronDown aria-hidden="true" />
+      </summary>
+      <div className="header-profile">
+        <div className="header-profile-identity">
+          <strong>{user.name}</strong>
+          <span>{user.email}</span>
+          {user.role && <small>{user.role}</small>}
+        </div>
+        <div className="header-wallet">
+          <FaWallet aria-hidden="true" />
+          <span>
+            <small>Wallet balance</small>
+            <strong>Not available yet</strong>
+          </span>
+        </div>
+        <button className="header-logout" onClick={logOut} type="button">
+          <FaSignOutAlt aria-hidden="true" /> Log out
+        </button>
+      </div>
+    </details>
+  ) : (
+    <div className="header-account">
+      <Link className="header-login" href="/login">
+        Log in
+      </Link>
+      <Link className="button button-small header-cta" href="/register">
+        Get started <FaArrowRight aria-hidden="true" />
+      </Link>
+    </div>
+  );
+
   return (
     <header className="site-header">
       <div className="header-inner">
@@ -36,9 +123,7 @@ export default function LandingHeader() {
             Back office
           </Link>
         </nav>
-        <Link className="button button-small header-cta" href="/register">
-          Get started <FaArrowRight aria-hidden="true" />
-        </Link>
+        {accountControl}
         <details className="mobile-nav">
           <summary aria-label="Open navigation menu">
             <span />
@@ -53,9 +138,19 @@ export default function LandingHeader() {
             ))}
             <Link href="/admin">Back office</Link>
             <Link href="/#booking">Book a delivery</Link>
-            <Link href="/register">Get started</Link>
+            {!user && (
+              <>
+                <Link href="/login">Log in</Link>
+                <Link href="/register">Get started</Link>
+              </>
+            )}
           </nav>
         </details>
+        {sessionError && (
+          <span className="header-session-error" role="alert">
+            {sessionError}
+          </span>
+        )}
       </div>
     </header>
   );
