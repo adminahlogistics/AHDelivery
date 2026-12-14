@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   FaArrowRight,
   FaChevronDown,
@@ -31,8 +32,10 @@ const links = [
 ];
 
 export default function LandingHeader() {
+  const router = useRouter();
   const [user, setUser] = useState(null);
   const [sessionError, setSessionError] = useState("");
+  const [sessionLoaded, setSessionLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,11 +46,15 @@ export default function LandingHeader() {
         if (!response.ok) {
           throw new Error(result.message || "Could not check your account.");
         }
-        if (active && result.authenticated) setUser(result.user);
+        if (active) {
+          if (result.authenticated) setUser(result.user);
+          setSessionLoaded(true);
+        }
       })
       .catch((error) => {
         if (active) {
           setSessionError(error.message || "Account status is unavailable.");
+          setSessionLoaded(true);
         }
       });
 
@@ -66,6 +73,7 @@ export default function LandingHeader() {
         throw new Error(result?.message || "Could not log out. Please try again.");
       }
       setUser(null);
+      router.refresh();
     } catch (error) {
       setSessionError(error.message || "Could not log out. Please try again.");
     }
@@ -98,7 +106,7 @@ export default function LandingHeader() {
         </button>
       </div>
     </details>
-  ) : (
+  ) : sessionLoaded && !sessionError ? (
     <div className="header-account">
       <Link className="header-login" href="/login">
         Log in
@@ -107,21 +115,26 @@ export default function LandingHeader() {
         Get started <FaArrowRight aria-hidden="true" />
       </Link>
     </div>
-  );
+  ) : null;
+  const showGuestNavigation = sessionLoaded && !user && !sessionError;
 
   return (
     <header className="site-header">
       <div className="header-inner">
         <Brand />
         <nav className="desktop-nav" aria-label="Main navigation">
-          {links.map(({ label, href }) => (
-            <Link href={href} key={label}>
-              {label}
+          {links
+            .filter(({ label }) => label !== "For riders" || showGuestNavigation)
+            .map(({ label, href }) => (
+              <Link href={href} key={label}>
+                {label}
+              </Link>
+            ))}
+          {showGuestNavigation && (
+            <Link className="admin-dashboard-link" href="/admin">
+              Back office
             </Link>
-          ))}
-          <Link className="admin-dashboard-link" href="/admin">
-            Back office
-          </Link>
+          )}
         </nav>
         {accountControl}
         <details className="mobile-nav">
@@ -131,14 +144,16 @@ export default function LandingHeader() {
             <span />
           </summary>
           <nav aria-label="Mobile navigation">
-            {links.map(({ label, href }) => (
-              <Link href={href} key={label}>
-                {label}
-              </Link>
-            ))}
-            <Link href="/admin">Back office</Link>
+            {links
+              .filter(({ label }) => label !== "For riders" || showGuestNavigation)
+              .map(({ label, href }) => (
+                <Link href={href} key={label}>
+                  {label}
+                </Link>
+              ))}
+            {showGuestNavigation && <Link href="/admin">Back office</Link>}
             <Link href="/#booking">Book a delivery</Link>
-            {!user && (
+            {showGuestNavigation && (
               <>
                 <Link href="/login">Log in</Link>
                 <Link href="/register">Get started</Link>

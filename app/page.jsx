@@ -11,6 +11,7 @@ import {
   FaShippingFast,
   FaStore,
 } from "react-icons/fa";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import LandingHeader from "@/components/LandingHeader";
 import BookDeliveryDialog from "@/components/BookDeliveryDialog";
@@ -159,7 +160,13 @@ function SectionHeading({ eyebrow, title, description, centered = false }) {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const cookieStore = await cookies();
+  const isSignedIn = Boolean(
+    cookieStore.get("ah_access_token")?.value &&
+      cookieStore.get("ah_user_profile")?.value
+  );
+
   return (
     <main>
       <LandingHeader />
@@ -184,9 +191,20 @@ export default function Home() {
               <div id="booking">
                 <BookDeliveryDialog />
               </div>
-              <Link className="text-link" href="/register">
-                New to AH? Get started <FaArrowRight aria-hidden="true" />
-              </Link>
+              {isSignedIn ? (
+                <button
+                  className="text-link text-link-button"
+                  disabled
+                  title="Mobile app download is not available yet."
+                  type="button"
+                >
+                  Download mobile app <FaArrowRight aria-hidden="true" />
+                </button>
+              ) : (
+                <Link className="text-link" href="/register">
+                  New to AH? Get started <FaArrowRight aria-hidden="true" />
+                </Link>
+              )}
             </div>
             <div className="hero-assurance">
               <span className="assurance-icon">

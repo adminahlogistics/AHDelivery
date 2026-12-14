@@ -2096,6 +2096,19 @@ body {
   text-decoration: none;
 }
 
+.text-link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.text-link-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .text-link svg {
   color: var(--accent-deep);
   transition: transform 160ms ease;
