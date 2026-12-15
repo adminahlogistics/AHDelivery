@@ -79,6 +79,9 @@ export default function LandingHeader() {
     }
   };
 
+  const isCustomer = user?.role === "customer";
+  const showGuestNavigation = sessionLoaded && !user && !sessionError;
+
   const accountControl = user ? (
     <details className="header-account-menu">
       <summary aria-label={`Account menu for ${user.name}`}>
@@ -119,7 +122,6 @@ export default function LandingHeader() {
       </Link>
     </div>
   ) : null;
-  const showGuestNavigation = sessionLoaded && !user && !sessionError;
 
   return (
     <header className="site-header">
@@ -133,6 +135,11 @@ export default function LandingHeader() {
                 {label}
               </Link>
             ))}
+          {isCustomer && (
+            <Link className="customer-dashboard-link" href="/profile">
+              Customer dashboard
+            </Link>
+          )}
           {showGuestNavigation && (
             <Link className="admin-dashboard-link" href="/admin">
               Back office
@@ -154,6 +161,7 @@ export default function LandingHeader() {
                   {label}
                 </Link>
               ))}
+            {isCustomer && <Link href="/profile">Customer dashboard</Link>}
             {showGuestNavigation && <Link href="/admin">Back office</Link>}
             <Link href="/#booking">Book a delivery</Link>
             {showGuestNavigation && (
