@@ -249,6 +249,28 @@
 			"problemMatcher": [
 				"$eslint - stylish"
 			]
+		},
+		{
+			"label": "Stage customer dashboard link",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"add",
+				"--",
+				"components/LandingHeader.jsx"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Commit customer dashboard link",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"commit",
+				"-m",
+				"Show customer dashboard in navigation"
+			],
+			"isBackground": false
 		}
 	]
 }
