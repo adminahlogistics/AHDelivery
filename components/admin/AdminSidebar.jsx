@@ -12,6 +12,7 @@ import {
   FaShippingFast,
   FaThLarge,
   FaUsers,
+  FaUserPlus,
 } from "react-icons/fa";
 
 const navigation = [
@@ -76,6 +77,25 @@ export default function AdminSidebar() {
             <FaCheckCircle aria-hidden="true" />
             <span>Approvals</span>
           </Link>
+        </div>
+        <div className={`admin-nav-group${pathname.startsWith("/admin/users") ? " admin-nav-group-active" : ""}`}>
+          <div className="admin-nav-item admin-nav-group-label">
+            <FaUsers aria-hidden="true" />
+            <span>User Management</span>
+          </div>
+          <Link
+            aria-current={pathname === "/admin/users" ? "page" : undefined}
+            className={`admin-nav-subitem${pathname === "/admin/users" ? " admin-nav-active" : ""}`}
+            href="/admin/users"
+          >
+            <FaUserPlus aria-hidden="true" />
+            <span>Admins</span>
+          </Link>
+          <div className="admin-nav-subitem admin-nav-subitem-disabled" aria-disabled="true">
+            <FaCog aria-hidden="true" />
+            <span>Roles &amp; permissions</span>
+            <small>Soon</small>
+          </div>
         </div>
       </nav>
 
