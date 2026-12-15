@@ -3793,8 +3793,7 @@ body {
   gap: 5px;
 }
 
-.customer-onboarding-heading strong,
-.customer-business-heading > strong {
+.customer-onboarding-heading strong {
   color: var(--ink);
   font-size: 12px;
   white-space: nowrap;
@@ -4093,6 +4092,57 @@ body {
 
 .customer-business-heading {
   align-items: center;
+}
+
+.customer-business-heading > .customer-business-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.customer-business-heading-actions > strong {
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.customer-business-toggle {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.customer-business-toggle:hover {
+  background: #f5f6f7;
+}
+
+.customer-business-toggle:focus-visible {
+  outline: 2px solid rgba(232, 61, 88, 0.22);
+  outline-offset: 2px;
+}
+
+.customer-business-toggle svg {
+  transition: transform 160ms ease;
+}
+
+.customer-business-toggle svg.is-open {
+  transform: rotate(180deg);
+}
+
+.customer-business-content {
+  display: grid;
+  gap: 16px;
+}
+
+.customer-business-content[hidden] {
+  display: none;
 }
 
 .customer-business-heading h3 {

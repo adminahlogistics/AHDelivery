@@ -86,24 +86,36 @@
   color: #405d4b;
 }
 
-.admin-nav-unavailable {
-  cursor: not-allowed;
-  opacity: 0.52;
-}
-
-.admin-nav-unavailable small {
-  margin-left: auto;
-  color: #818a83;
-  font-size: 9px;
-}
-
 .admin-nav-group {
   display: grid;
   gap: 2px;
 }
 
 .admin-nav-group-label {
-  cursor: default;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.admin-nav-group-label > span {
+  flex: 1;
+}
+
+.admin-nav-group-chevron {
+  margin-left: auto;
+  transition: transform 160ms ease;
+}
+
+.admin-nav-group-label[aria-expanded="true"] .admin-nav-group-chevron {
+  transform: rotate(180deg);
+}
+
+.admin-nav-group-items {
+  display: grid;
+  gap: 2px;
 }
 
 .admin-nav-group-active .admin-nav-group-label {
@@ -708,7 +720,14 @@
   }
 
   .admin-nav-group-label {
-    display: none;
+    display: flex;
+    min-width: 0;
+    min-height: 45px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 3px;
+    font-size: 9px;
   }
 
   .admin-nav-subitem {
@@ -724,8 +743,9 @@
     width: 15px;
   }
 
-  .admin-nav-unavailable small {
-    display: none;
+  .admin-nav-group-chevron {
+    width: 9px !important;
+    margin-left: 0;
   }
 
   .admin-main {
@@ -1603,7 +1623,7 @@
 }
 
 .admin-nav-active > svg,
-.admin-nav-item:not(.admin-nav-unavailable):hover {
+.admin-nav-item:hover {
   color: var(--admin-accent-deep);
 }
 
@@ -2488,16 +2508,6 @@
   background: #e5e8e5;
 }
 
-.admin-nav-subitem-disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.admin-nav-subitem-disabled small {
-  margin-left: auto;
-  font-size: 9px;
-}
-
 .admin-user-page-heading {
   align-items: center;
 }
@@ -2510,36 +2520,13 @@
   gap: 8px;
 }
 
-.admin-user-preview {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 14px 16px;
-  border: 1px solid #f1d8a9;
-  border-radius: 10px;
-  background: #fff9ed;
-  color: #78531a;
-}
-
-.admin-user-preview svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  font-size: 13px;
-}
-
-.admin-user-preview p {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
 .admin-user-notice {
   margin: 12px 0 0;
   color: #287044;
   font-size: 12px;
 }
 
-.admin-user-invite-card {
+.admin-user-form-card {
   margin-top: 16px;
   padding: 22px;
   border: 1px solid var(--admin-line);
@@ -2547,7 +2534,7 @@
   background: #fff;
 }
 
-.admin-user-card-heading,
+.admin-user-form-heading,
 .admin-user-section-heading {
   display: flex;
   align-items: center;
@@ -2555,22 +2542,20 @@
   gap: 18px;
 }
 
-.admin-user-card-heading h2,
-.admin-user-section-heading h2,
-.admin-user-future h2 {
+.admin-user-form-heading h2,
+.admin-user-section-heading h2 {
   margin: 0;
   color: var(--admin-ink);
   font-size: 18px;
   font-weight: 600;
 }
 
-.admin-user-card-heading .admin-eyebrow,
-.admin-user-section-heading .admin-eyebrow,
-.admin-user-future .admin-eyebrow {
+.admin-user-form-heading .admin-eyebrow,
+.admin-user-section-heading .admin-eyebrow {
   margin-bottom: 6px;
 }
 
-.admin-user-card-heading p:last-child {
+.admin-user-form-heading p:last-child {
   margin: 6px 0 0;
   color: var(--admin-muted);
   font-size: 11px;
@@ -2589,14 +2574,14 @@
   cursor: pointer;
 }
 
-.admin-user-invite-form {
+.admin-user-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
-.admin-user-invite-form label {
+.admin-user-form label {
   display: grid;
   gap: 7px;
   color: #536058;
@@ -2604,7 +2589,8 @@
   font-weight: 600;
 }
 
-.admin-user-invite-form input {
+.admin-user-form input,
+.admin-user-form select {
   min-height: 42px;
   padding: 0 11px;
   border: 1px solid var(--admin-line);
@@ -2615,7 +2601,8 @@
   font-size: 12px;
 }
 
-.admin-user-invite-form input:focus {
+.admin-user-form input:focus,
+.admin-user-form select:focus {
   outline: 2px solid rgba(232, 61, 88, 0.2);
   border-color: var(--admin-accent);
 }
@@ -2650,56 +2637,8 @@
   font-size: 11px;
 }
 
-.admin-user-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.admin-user-stat-card {
-  display: flex;
-  min-height: 88px;
-  align-items: center;
-  gap: 12px;
-  padding: 15px;
-  border: 1px solid var(--admin-line);
-  border-radius: 12px;
-  background: #fff;
-}
-
-.admin-user-stat-icon {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 10px;
-  background: #f7eeeb;
-  color: var(--admin-accent-deep);
-  font-size: 13px;
-}
-
-.admin-user-stat-card > div {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.admin-user-stat-card span:not(.admin-user-stat-icon) {
-  color: var(--admin-muted);
-  font-size: 10px;
-}
-
-.admin-user-stat-card strong {
-  overflow: hidden;
-  color: var(--admin-ink);
-  font-size: 13px;
-  text-overflow: ellipsis;
-}
-
 .admin-user-section {
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .admin-user-section-heading {
@@ -2747,12 +2686,12 @@
   border-bottom: 0;
 }
 
-.admin-user-pending {
+.admin-user-role {
   display: inline-flex;
   padding: 5px 8px;
   border-radius: 999px;
-  background: #fff4e5;
-  color: #8d5b13;
+  background: #edf2ed;
+  color: #405d4b;
   font-size: 9px;
   font-weight: 600;
 }
@@ -2797,38 +2736,9 @@
   font-size: 11px;
 }
 
-.admin-user-future {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.admin-user-future article {
-  padding: 17px;
-  border: 1px solid var(--admin-line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.admin-user-future h2 {
-  font-size: 13px;
-}
-
-.admin-user-future article > p:last-child {
-  margin: 7px 0 0;
-  color: var(--admin-muted);
-  font-size: 10px;
-  line-height: 1.6;
-}
-
 @media (max-width: 760px) {
   .admin-user-page-heading {
     align-items: flex-start;
-  }
-
-  .admin-nav-subitem-disabled {
-    display: none;
   }
 }
 
@@ -2837,11 +2747,7 @@
     align-self: flex-start;
   }
 
-  .admin-user-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .admin-user-card-heading,
+  .admin-user-form-heading,
   .admin-user-section-heading {
     align-items: stretch;
     flex-direction: column;
@@ -2852,13 +2758,12 @@
     right: 28px;
   }
 
-  .admin-user-invite-card {
+  .admin-user-form-card {
     position: relative;
     padding: 18px;
   }
 
-  .admin-user-invite-form,
-  .admin-user-future {
+  .admin-user-form {
     grid-template-columns: 1fr;
   }
 

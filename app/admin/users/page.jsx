@@ -2,68 +2,70 @@
 
 import { useMemo, useState } from "react";
 import {
-  FaCheckCircle,
-  FaClock,
-  FaEnvelope,
   FaSearch,
   FaTimes,
   FaUserPlus,
   FaUsers,
 } from "react-icons/fa";
 
+const ADMIN_ROLES = [
+  "Operations",
+  "Customer Support",
+  "Finance",
+  "Super Admin",
+];
+
 export default function AdminUsersPage() {
-  const [invitations, setInvitations] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [query, setQuery] = useState("");
-  const [showInviteForm, setShowInviteForm] = useState(false);
+  const [showAdminForm, setShowAdminForm] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const filteredInvitations = useMemo(() => {
+  const filteredAdmins = useMemo(() => {
     const search = query.trim().toLowerCase();
-    if (!search) return invitations;
-    return invitations.filter((invitation) =>
-      [invitation.name, invitation.email]
+    if (!search) return admins;
+    return admins.filter((admin) =>
+      [admin.name, admin.email, admin.role]
         .some((value) => value.toLowerCase().includes(search))
     );
-  }, [invitations, query]);
+  }, [admins, query]);
 
-  const createInvitation = (event) => {
+  const addAdmin = (event) => {
     event.preventDefault();
     setFormError("");
     setNotice("");
 
-    if (!name.trim() || !email.trim()) {
-      setFormError("Enter a name and email address.");
+    if (!name.trim() || !email.trim() || !role) {
+      setFormError("Enter the admin's name, email address, and role.");
       return;
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    if (invitations.some((invitation) => invitation.email === normalizedEmail)) {
-      setFormError("An invitation for this email already exists in this session.");
+    if (admins.some((admin) => admin.email === normalizedEmail)) {
+      setFormError("An admin with this email address already exists.");
       return;
     }
 
-    setInvitations((current) => [
-      {
-        name: name.trim(),
-        email: normalizedEmail,
-        createdAt: new Date().toISOString(),
-      },
+    setAdmins((current) => [
+      { name: name.trim(), email: normalizedEmail, role },
       ...current,
     ]);
     setName("");
     setEmail("");
-    setShowInviteForm(false);
-    setNotice("Invitation added to this session preview. It was not sent.");
+    setRole("");
+    setShowAdminForm(false);
+    setNotice("Admin added.");
   };
 
-  const cancelInvitation = (invitationEmail) => {
-    setInvitations((current) =>
-      current.filter((invitation) => invitation.email !== invitationEmail)
+  const removeAdmin = (adminEmail) => {
+    setAdmins((current) =>
+      current.filter((admin) => admin.email !== adminEmail)
     );
-    setNotice("Invitation removed from this session preview.");
+    setNotice("Admin removed.");
   };
 
   return (
@@ -81,13 +83,13 @@ export default function AdminUsersPage() {
           <p className="admin-eyebrow">ADMINISTRATION</p>
           <h1>User management</h1>
           <p className="admin-heading-description">
-            Manage administrator access and invitations.
+            Manage administrators and assign their access roles.
           </p>
         </div>
         <button
           className="admin-action-button"
           onClick={() => {
-            setShowInviteForm((current) => !current);
+            setShowAdminForm((current) => !current);
             setFormError("");
             setNotice("");
           }}
@@ -98,34 +100,26 @@ export default function AdminUsersPage() {
         </button>
       </section>
 
-      <div className="admin-user-preview" role="status">
-        <FaEnvelope aria-hidden="true" />
-        <p>
-          Frontend preview: invitations are not sent or saved permanently until
-          the admin management service is connected.
-        </p>
-      </div>
-
       {notice && <p className="admin-user-notice" role="status">{notice}</p>}
 
-      {showInviteForm && (
-        <section className="admin-user-invite-card" aria-labelledby="admin-invite-title">
-          <div className="admin-user-card-heading">
+      {showAdminForm && (
+        <section className="admin-user-form-card" aria-labelledby="admin-form-title">
+          <div className="admin-user-form-heading">
             <div>
-              <p className="admin-eyebrow">NEW INVITATION</p>
-              <h2 id="admin-invite-title">Add an administrator</h2>
-              <p>Enter the person’s details to preview an admin invitation.</p>
+              <p className="admin-eyebrow">NEW ADMIN</p>
+              <h2 id="admin-form-title">Add an administrator</h2>
+              <p>Enter the administrator’s details and choose a role.</p>
             </div>
             <button
-              aria-label="Close invitation form"
+              aria-label="Close admin form"
               className="admin-user-close"
-              onClick={() => setShowInviteForm(false)}
+              onClick={() => setShowAdminForm(false)}
               type="button"
             >
               <FaTimes aria-hidden="true" />
             </button>
           </div>
-          <form className="admin-user-invite-form" onSubmit={createInvitation}>
+          <form className="admin-user-form" onSubmit={addAdmin}>
             <label>
               Full name
               <input
@@ -145,91 +139,80 @@ export default function AdminUsersPage() {
                 value={email}
               />
             </label>
+            <label>
+              Role
+              <select
+                onChange={(event) => setRole(event.target.value)}
+                required
+                value={role}
+              >
+                <option value="">Select a role</option>
+                {ADMIN_ROLES.map((adminRole) => (
+                  <option key={adminRole} value={adminRole}>
+                    {adminRole}
+                  </option>
+                ))}
+              </select>
+            </label>
             {formError && (
               <p className="admin-user-form-error" role="alert">{formError}</p>
             )}
             <div className="admin-user-form-actions">
               <button
                 className="admin-user-cancel"
-                onClick={() => setShowInviteForm(false)}
+                onClick={() => setShowAdminForm(false)}
                 type="button"
               >
                 Cancel
               </button>
               <button className="admin-action-button" type="submit">
                 <FaUserPlus aria-hidden="true" />
-                Create preview invite
+                Add admin
               </button>
             </div>
           </form>
         </section>
       )}
 
-      <section className="admin-user-stats" aria-label="User management summary">
-        <article className="admin-user-stat-card">
-          <span className="admin-user-stat-icon"><FaUsers aria-hidden="true" /></span>
-          <div>
-            <span>Admin accounts</span>
-            <strong>Not connected</strong>
-          </div>
-        </article>
-        <article className="admin-user-stat-card">
-          <span className="admin-user-stat-icon"><FaClock aria-hidden="true" /></span>
-          <div>
-            <span>Preview invitations</span>
-            <strong>{invitations.length}</strong>
-          </div>
-        </article>
-        <article className="admin-user-stat-card">
-          <span className="admin-user-stat-icon"><FaCheckCircle aria-hidden="true" /></span>
-          <div>
-            <span>Roles &amp; permissions</span>
-            <strong>Coming soon</strong>
-          </div>
-        </article>
-      </section>
-
-      <section className="admin-user-section" aria-labelledby="admin-invitations-heading">
+      <section className="admin-user-section" aria-labelledby="admin-list-heading">
         <div className="admin-user-section-heading">
           <div>
             <p className="admin-eyebrow">ACCESS</p>
-            <h2 id="admin-invitations-heading">Admin invitations</h2>
+            <h2 id="admin-list-heading">Admins ({admins.length})</h2>
           </div>
           <label className="admin-search">
             <FaSearch aria-hidden="true" />
             <input
-              aria-label="Search invitations"
+              aria-label="Search admins"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name or email"
+              placeholder="Search name, email, or role"
               type="search"
               value={query}
             />
           </label>
         </div>
 
-        {filteredInvitations.length ? (
+        {filteredAdmins.length ? (
           <div className="admin-user-table-wrap">
             <table className="admin-user-table">
               <thead>
                 <tr>
                   <th scope="col">Name</th>
                   <th scope="col">Email address</th>
-                  <th scope="col">Access</th>
-                  <th scope="col">Status</th>
+                  <th scope="col">Role</th>
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                {filteredInvitations.map((invitation) => (
-                  <tr key={invitation.email}>
-                    <td>{invitation.name}</td>
-                    <td>{invitation.email}</td>
-                    <td>Administrator</td>
-                    <td><span className="admin-user-pending">Preview only</span></td>
+                {filteredAdmins.map((admin) => (
+                  <tr key={admin.email}>
+                    <td>{admin.name}</td>
+                    <td>{admin.email}</td>
+                    <td><span className="admin-user-role">{admin.role}</span></td>
                     <td>
                       <button
                         className="admin-user-remove"
-                        onClick={() => cancelInvitation(invitation.email)}
+                        onClick={() => removeAdmin(admin.email)}
                         type="button"
                       >
                         Remove
@@ -243,27 +226,14 @@ export default function AdminUsersPage() {
         ) : (
           <div className="admin-user-empty">
             <span className="admin-user-empty-icon"><FaUsers aria-hidden="true" /></span>
-            <h3>{query ? "No invitations found" : "No invitations yet"}</h3>
+            <h3>{query ? "No admins found" : "No admins added"}</h3>
             <p>
               {query
-                ? "Try a different name or email."
-                : "Create a preview invitation to see how admin onboarding will look."}
+                ? "Try a different name, email, or role."
+                : "Add an admin and assign their role to manage access."}
             </p>
           </div>
         )}
-      </section>
-
-      <section className="admin-user-future" aria-label="More user management tools">
-        <article>
-          <p className="admin-eyebrow">COMING SOON</p>
-          <h2>Roles &amp; permissions</h2>
-          <p>Set access levels for finance, operations, customer support, and other teams.</p>
-        </article>
-        <article>
-          <p className="admin-eyebrow">COMING SOON</p>
-          <h2>Admin activity</h2>
-          <p>Review account changes and important actions taken by administrators.</p>
-        </article>
       </section>
     </main>
   );

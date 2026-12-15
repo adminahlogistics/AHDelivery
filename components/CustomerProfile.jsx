@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FaBox,
+  FaChevronDown,
   FaChevronLeft,
   FaChevronRight,
   FaLock,
@@ -78,6 +79,7 @@ export default function CustomerProfile() {
   const [sessionError, setSessionError] = useState("");
   const [businessProfile, setBusinessProfile] = useState(EMPTY_BUSINESS_PROFILE);
   const [businessProfileMessage, setBusinessProfileMessage] = useState("");
+  const [businessDetailsOpen, setBusinessDetailsOpen] = useState(true);
   const [history, setHistory] = useState({
     deliveries: [],
     page: 1,
@@ -468,95 +470,116 @@ export default function CustomerProfile() {
                     <h3 id="customer-business-profile-title">Business details</h3>
                     <p>Tell us about your business so we can complete your vendor onboarding.</p>
                   </div>
-                  <strong>{getOnboardingProgress(businessProfile)}% complete</strong>
+                  <div className="customer-business-heading-actions">
+                    <strong>{getOnboardingProgress(businessProfile)}% complete</strong>
+                    <button
+                      aria-controls="customer-business-profile-content"
+                      aria-expanded={businessDetailsOpen}
+                      aria-label={`${businessDetailsOpen ? "Collapse" : "Expand"} business details`}
+                      className="customer-business-toggle"
+                      onClick={() => setBusinessDetailsOpen((current) => !current)}
+                      type="button"
+                    >
+                      <FaChevronDown
+                        aria-hidden="true"
+                        className={businessDetailsOpen ? "is-open" : ""}
+                      />
+                    </button>
+                  </div>
                 </div>
                 <div
-                  aria-label={`Vendor onboarding ${getOnboardingProgress(businessProfile)}% complete`}
-                  aria-valuemax="100"
-                  aria-valuemin="0"
-                  aria-valuenow={getOnboardingProgress(businessProfile)}
-                  className="customer-onboarding-track"
-                  role="progressbar"
+                  className="customer-business-content"
+                  hidden={!businessDetailsOpen}
+                  id="customer-business-profile-content"
                 >
-                  <span style={{ width: `${getOnboardingProgress(businessProfile)}%` }} />
+                  <div
+                    aria-label={`Vendor onboarding ${getOnboardingProgress(businessProfile)}% complete`}
+                    aria-valuemax="100"
+                    aria-valuemin="0"
+                    aria-valuenow={getOnboardingProgress(businessProfile)}
+                    className="customer-onboarding-track"
+                    role="progressbar"
+                  >
+                    <span style={{ width: `${getOnboardingProgress(businessProfile)}%` }} />
+                  </div>
+                  <form className="customer-business-form" onSubmit={saveBusinessProfile}>
+                    <label>
+                      Business name
+                      <input
+                        autoComplete="organization"
+                        maxLength={120}
+                        name="businessName"
+                        onChange={updateBusinessProfileField}
+                        required
+                        value={businessProfile.businessName}
+                      />
+                    </label>
+                    <label>
+                      Business type
+                      <select
+                        name="businessType"
+                        onChange={updateBusinessProfileField}
+                        required
+                        value={businessProfile.businessType}
+                      >
+                        <option value="">Select business type</option>
+                        <option value="sole_proprietorship">Sole proprietorship</option>
+                        <option value="partnership">Partnership</option>
+                        <option value="limited_company">Limited company</option>
+                        <option value="nonprofit">Non-profit</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                    <label className="customer-business-address">
+                      Office address
+                      <textarea
+                        autoComplete="street-address"
+                        maxLength={300}
+                        name="officeAddress"
+                        onChange={updateBusinessProfileField}
+                        required
+                        rows={3}
+                        value={businessProfile.officeAddress}
+                      />
+                    </label>
+                    <label>
+                      Staff size
+                      <select
+                        name="staffSize"
+                        onChange={updateBusinessProfileField}
+                        required
+                        value={businessProfile.staffSize}
+                      >
+                        <option value="">Select staff size</option>
+                        <option value="1-5">1–5 staff</option>
+                        <option value="6-10">6–10 staff</option>
+                        <option value="11-50">11–50 staff</option>
+                        <option value="51-200">51–200 staff</option>
+                        <option value="201+">201+ staff</option>
+                      </select>
+                    </label>
+                    <label>
+                      Business phone
+                      <input
+                        autoComplete="tel"
+                        maxLength={30}
+                        name="businessPhone"
+                        onChange={updateBusinessProfileField}
+                        required
+                        type="tel"
+                        value={businessProfile.businessPhone}
+                      />
+                    </label>
+                    {businessProfileMessage && (
+                      <p className="customer-business-success customer-business-feedback" role="status">
+                        {businessProfileMessage}
+                      </p>
+                    )}
+                    <button className="button customer-business-save" type="submit">
+                      Save business details
+                    </button>
+                  </form>
                 </div>
-                <form className="customer-business-form" onSubmit={saveBusinessProfile}>
-                  <label>
-                    Business name
-                    <input
-                      autoComplete="organization"
-                      maxLength={120}
-                      name="businessName"
-                      onChange={updateBusinessProfileField}
-                      required
-                      value={businessProfile.businessName}
-                    />
-                  </label>
-                  <label>
-                    Business type
-                    <select
-                      name="businessType"
-                      onChange={updateBusinessProfileField}
-                      required
-                      value={businessProfile.businessType}
-                    >
-                      <option value="">Select business type</option>
-                      <option value="sole_proprietorship">Sole proprietorship</option>
-                      <option value="partnership">Partnership</option>
-                      <option value="limited_company">Limited company</option>
-                      <option value="nonprofit">Non-profit</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </label>
-                  <label className="customer-business-address">
-                    Office address
-                    <textarea
-                      autoComplete="street-address"
-                      maxLength={300}
-                      name="officeAddress"
-                      onChange={updateBusinessProfileField}
-                      required
-                      rows={3}
-                      value={businessProfile.officeAddress}
-                    />
-                  </label>
-                  <label>
-                    Staff size
-                    <select
-                      name="staffSize"
-                      onChange={updateBusinessProfileField}
-                      required
-                      value={businessProfile.staffSize}
-                    >
-                      <option value="">Select staff size</option>
-                      <option value="1-5">1–5 staff</option>
-                      <option value="6-10">6–10 staff</option>
-                      <option value="11-50">11–50 staff</option>
-                      <option value="51-200">51–200 staff</option>
-                      <option value="201+">201+ staff</option>
-                    </select>
-                  </label>
-                  <label>
-                    Business phone
-                    <input
-                      autoComplete="tel"
-                      maxLength={30}
-                      name="businessPhone"
-                      onChange={updateBusinessProfileField}
-                      required
-                      type="tel"
-                      value={businessProfile.businessPhone}
-                    />
-                  </label>
-                  {businessProfileMessage && (
-                    <p className="customer-business-success customer-business-feedback" role="status">
-                      {businessProfileMessage}
-                    </p>
-                  )}
-                  <button className="button customer-business-save" type="submit">
-                    Save business details
-                  </button>
-                </form>
               </section>
             </div>
           )}
