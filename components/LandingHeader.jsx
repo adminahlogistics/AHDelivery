@@ -79,7 +79,17 @@ export default function LandingHeader() {
     }
   };
 
-  const isCustomer = user?.role === "customer";
+  const role = typeof user?.role === "string" ? user.role.trim().toLowerCase() : "";
+  const isCustomer = role === "customer";
+  const canSeeBackOffice = [
+    "admin",
+    "administrator",
+    "operations",
+    "customer support",
+    "finance",
+    "super admin",
+    "super_admin",
+  ].includes(role);
   const showGuestNavigation = sessionLoaded && !user && !sessionError;
 
   const accountControl = user ? (
@@ -140,7 +150,7 @@ export default function LandingHeader() {
               Customer dashboard
             </Link>
           )}
-          {showGuestNavigation && (
+          {canSeeBackOffice && (
             <Link className="admin-dashboard-link" href="/admin">
               Back office
             </Link>
@@ -162,7 +172,7 @@ export default function LandingHeader() {
                 </Link>
               ))}
             {isCustomer && <Link href="/profile">Customer dashboard</Link>}
-            {showGuestNavigation && <Link href="/admin">Back office</Link>}
+              {canSeeBackOffice && <Link href="/admin">Back office</Link>}
             <Link href="/#booking">Book a delivery</Link>
             {showGuestNavigation && (
               <>
