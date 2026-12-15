@@ -118,6 +118,10 @@
   gap: 2px;
 }
 
+.admin-nav-group-items[hidden] {
+  display: none;
+}
+
 .admin-nav-group-active .admin-nav-group-label {
   color: var(--admin-ink);
 }
