@@ -1,5 +1,5 @@
 const ACCEPT_INVITE_ENDPOINT =
-  "https://ahlogisticsbe.onrender.com/api/admin/staff/accept-invite";
+  "https://ahlogisticsbe.onrender.com/api/auth/staff/accept-invite";
 
 export async function POST(request) {
   let payload;

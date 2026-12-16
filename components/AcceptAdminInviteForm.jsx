@@ -33,7 +33,7 @@ export default function AcceptAdminInviteForm({ token }) {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/admin/staff/accept-invite", {
+      const response = await fetch("/api/auth/staff/accept-invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password }),
