@@ -1,20 +1,29 @@
-import Link from "next/link";
-import { RIDER_PORTAL_ENABLED } from "@/lib/riderPortal";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/accessControl";
 import RiderDashboardContent from "./RiderDashboard";
 
-export default function RiderPortalPage() {
-  if (RIDER_PORTAL_ENABLED) return <RiderDashboardContent />;
+export default async function RiderPortalPage() {
+  const access = await requireRole("rider");
+  if (!access.authorized) redirect("/login");
 
-  return (
-    <main className="rider-dashboard">
-      <header className="rider-header">
-        <div>
-          <p className="admin-eyebrow">AH DELIVERY</p>
-          <h1>Rider portal temporarily unavailable</h1>
-          <p>Rider access is paused for now. Please check back later.</p>
-        </div>
-        <Link href="/">Back to website</Link>
-      </header>
-    </main>
-  );
+  const profileCookie = (await cookies()).get("ah_user_profile")?.value;
+  let user;
+  try {
+    user = profileCookie ? JSON.parse(profileCookie) : null;
+  } catch {
+    redirect("/login");
+  }
+
+  if (
+    !user ||
+    typeof user.name !== "string" ||
+    typeof user.email !== "string" ||
+    typeof user.role !== "string" ||
+    user.role.trim().toLowerCase() !== "rider"
+  ) {
+    redirect("/login");
+  }
+
+  return <RiderDashboardContent user={user} />;
 }
