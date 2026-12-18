@@ -136,17 +136,6 @@ export default function AdminRidersPage() {
             <FaUserPlus aria-hidden="true" />
             Invite a rider
           </button>
-          <button
-            className="admin-action-button rider-onboard-trigger"
-            onClick={() => {
-              setWizardRiderId("");
-              setWizardOpen(true);
-            }}
-            type="button"
-          >
-            <FaUserPlus aria-hidden="true" />
-            Onboard a rider
-          </button>
         </div>
       </section>
 
@@ -297,7 +286,7 @@ export default function AdminRidersPage() {
             ))}
           </div>
         ) : (
-          !loading && <p className="admin-booking-empty">No riders yet. Use “Onboard a rider” to add your first rider.</p>
+          !loading && <p className="admin-booking-empty">No riders yet. Use “Invite a rider” to send your first onboarding invitation.</p>
         )}
       </section>
 
