@@ -900,6 +900,76 @@
   white-space: nowrap;
 }
 
+.rider-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.rider-invite-card {
+  margin-bottom: 24px;
+}
+
+.rider-invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) 1fr;
+  align-items: end;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.rider-invite-form label {
+  display: grid;
+  gap: 7px;
+  color: #536058;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rider-invite-form input {
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.rider-invite-form input:focus {
+  outline: 2px solid rgba(232, 61, 88, 0.2);
+  border-color: var(--admin-accent);
+}
+
+.rider-invite-form .admin-user-form-error,
+.rider-invite-form .admin-user-form-actions {
+  grid-column: 1 / -1;
+}
+
+.rider-invite-list {
+  display: grid;
+  gap: 8px;
+}
+
+.rider-invite-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--admin-ink);
+  font-size: 12px;
+}
+
+.rider-invite-list-item span:last-child {
+  color: var(--admin-muted);
+  font-size: 11px;
+}
+
 .rider-wizard {
   display: grid;
   gap: 22px;
@@ -1541,12 +1611,30 @@
     grid-template-columns: 1fr;
   }
 
+  .rider-invite-form {
+    grid-template-columns: 1fr;
+  }
+
+  .rider-invite-form .admin-user-form-error,
+  .rider-invite-form .admin-user-form-actions {
+    grid-column: auto;
+  }
+
   .rider-wizard-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 560px) {
+  .rider-heading-actions {
+    align-self: flex-start;
+  }
+
+  .rider-invite-list-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .rider-approval-card-heading,
   .rider-approval-document {
     align-items: flex-start;

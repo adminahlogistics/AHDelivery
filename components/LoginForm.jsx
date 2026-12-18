@@ -49,7 +49,9 @@ export default function LoginForm() {
         return;
       }
 
-      router.replace("/");
+      router.replace(
+        result.user.role?.trim().toLowerCase() === "rider" ? "/rider/profile" : "/"
+      );
     } catch {
       setError("We couldn't reach the login service. Please try again.");
     } finally {

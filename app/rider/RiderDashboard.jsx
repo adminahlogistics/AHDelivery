@@ -199,7 +199,10 @@ export default function RiderDashboardContent() {
           <h1>Rider workspace</h1>
           <p>Assigned deliveries, trip progress, and rider activity.</p>
         </div>
-        <Link href="/">Back to website</Link>
+        <nav className="rider-profile-nav" aria-label="Rider navigation">
+          <Link href="/rider/profile">My profile</Link>
+          <Link href="/">Back to website</Link>
+        </nav>
       </header>
 
       <section className="rider-message">

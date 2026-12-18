@@ -10,6 +10,12 @@ export default function AdminRidersPage() {
   const [loadingError, setLoadingError] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardRiderId, setWizardRiderId] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [inviteNotice, setInviteNotice] = useState("");
+  const [isInviting, setIsInviting] = useState(false);
+  const [riderInvites, setRiderInvites] = useState([]);
 
   const loadRiders = useCallback(async () => {
     setLoading(true);
@@ -50,6 +56,55 @@ export default function AdminRidersPage() {
     });
   };
 
+  const inviteRider = async (event) => {
+    event.preventDefault();
+    setInviteError("");
+    setInviteNotice("");
+
+    const normalizedEmail = inviteEmail.trim().toLowerCase();
+    setIsInviting(true);
+    try {
+      const response = await fetch("/api/admin/riders/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: normalizedEmail }),
+      });
+      const responseText = await response.text();
+      let result;
+      if (responseText) {
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          if (!response.ok) {
+            throw new Error("The rider invitation service returned an invalid response.");
+          }
+        }
+      }
+
+      if (!response.ok || result?.success !== true) {
+        throw new Error(
+          typeof result?.message === "string"
+            ? result.message
+            : "Could not send the rider invitation."
+        );
+      }
+
+      setRiderInvites((current) => [
+        { email: normalizedEmail, message: result.message || "Invite sent." },
+        ...current.filter((invite) => invite.email !== normalizedEmail),
+      ]);
+      setInviteEmail("");
+      setInviteOpen(false);
+      setInviteNotice(result.message || `Invite sent to ${normalizedEmail}.`);
+    } catch (error) {
+      setInviteError(
+        error instanceof Error ? error.message : "Could not send the rider invitation."
+      );
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
   return (
     <main className="admin-content">
       <header className="admin-topbar">
@@ -68,18 +123,76 @@ export default function AdminRidersPage() {
             Manage your riders and track onboarding progress.
           </p>
         </div>
-        <button
-          className="admin-action-button rider-onboard-trigger"
-          onClick={() => {
-            setWizardRiderId("");
-            setWizardOpen(true);
-          }}
-          type="button"
-        >
-          <FaUserPlus aria-hidden="true" />
-          Onboard a rider
-        </button>
+        <div className="rider-heading-actions">
+          <button
+            className="admin-action-button rider-onboard-trigger"
+            onClick={() => {
+              setInviteOpen((current) => !current);
+              setInviteError("");
+              setInviteNotice("");
+            }}
+            type="button"
+          >
+            <FaUserPlus aria-hidden="true" />
+            Invite a rider
+          </button>
+          <button
+            className="admin-action-button rider-onboard-trigger"
+            onClick={() => {
+              setWizardRiderId("");
+              setWizardOpen(true);
+            }}
+            type="button"
+          >
+            <FaUserPlus aria-hidden="true" />
+            Onboard a rider
+          </button>
+        </div>
       </section>
+
+      {inviteNotice && <p className="admin-user-notice" role="status">{inviteNotice}</p>}
+
+      {inviteOpen && (
+        <section className="admin-user-form-card rider-invite-card" aria-labelledby="rider-invite-title">
+          <div className="admin-user-form-heading">
+            <div>
+              <p className="admin-eyebrow">RIDER INVITATION</p>
+              <h2 id="rider-invite-title">Invite a rider</h2>
+              <p>Send an onboarding invitation to the rider’s email address.</p>
+            </div>
+          </div>
+          <form className="rider-invite-form" onSubmit={inviteRider}>
+            <label>
+              Email address
+              <input
+                autoComplete="email"
+                onChange={(event) => setInviteEmail(event.target.value)}
+                required
+                type="email"
+                value={inviteEmail}
+              />
+            </label>
+            {inviteError && (
+              <p className="admin-user-form-error" role="alert">{inviteError}</p>
+            )}
+            <div className="admin-user-form-actions">
+              <button
+                className="admin-user-cancel"
+                onClick={() => {
+                  setInviteOpen(false);
+                  setInviteError("");
+                }}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button className="admin-action-button" disabled={isInviting} type="submit">
+                {isInviting ? "Sending…" : "Send invitation"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {wizardOpen && (
         <RiderOnboardingWizard
@@ -187,6 +300,25 @@ export default function AdminRidersPage() {
           !loading && <p className="admin-booking-empty">No riders yet. Use “Onboard a rider” to add your first rider.</p>
         )}
       </section>
+
+      {riderInvites.length > 0 && (
+        <section className="admin-orders-section" aria-labelledby="rider-invites-title">
+          <div className="admin-orders-heading">
+            <div>
+              <h2 id="rider-invites-title">Invitations sent ({riderInvites.length})</h2>
+              <p>Invitations sent during this session.</p>
+            </div>
+          </div>
+          <div className="rider-invite-list">
+            {riderInvites.map((invite) => (
+              <div className="rider-invite-list-item" key={invite.email}>
+                <span>{invite.email}</span>
+                <span>{invite.message}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
