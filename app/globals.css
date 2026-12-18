@@ -4845,29 +4845,6 @@ body {
   padding: 24px clamp(22px, 4vw, 54px) 50px;
 }
 
-.rider-portal-preview {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid #f6dfc4;
-  border-radius: 10px;
-  background: #fff8f1;
-  color: #8a5a18;
-}
-
-.rider-portal-preview > svg {
-  flex: 0 0 15px;
-  margin-top: 2px;
-  font-size: 13px;
-}
-
-.rider-portal-preview p {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 .rider-portal-welcome {
   display: flex;
   min-height: 145px;

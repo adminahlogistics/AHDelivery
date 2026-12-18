@@ -9,7 +9,6 @@ import {
   FaChartLine,
   FaCheckCircle,
   FaCompass,
-  FaExclamationTriangle,
   FaLifeRing,
   FaMapMarkerAlt,
   FaRoute,
@@ -59,18 +58,6 @@ function EmptyState({ children, title = "No records to show yet" }) {
       </span>
       <strong>{title}</strong>
       <p>{children}</p>
-    </div>
-  );
-}
-
-function PreviewNotice() {
-  return (
-    <div className="rider-portal-preview" role="note">
-      <FaExclamationTriangle aria-hidden="true" />
-      <p>
-        Frontend preview only. Live records and protected APIs are not connected;
-        changes on this page are not saved.
-      </p>
     </div>
   );
 }
@@ -382,9 +369,6 @@ function ScheduleView({ online, setOnline, paused, setPaused }) {
         <h3>Shifts & attendance</h3>
         <span>Assigned shifts will appear here.</span>
       </div>
-      <EmptyState>
-        No shifts or attendance records are connected to this preview.
-      </EmptyState>
     </section>
   );
 }
@@ -686,7 +670,6 @@ export default function RiderDashboardContent({ user }) {
         </header>
 
         <div className="rider-portal-content">
-          <PreviewNotice />
           {logoutError && <p className="rider-form-preview-message" role="alert">{logoutError}</p>}
           {renderSection()}
         </div>
