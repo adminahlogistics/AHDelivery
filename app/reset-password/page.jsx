@@ -8,21 +8,33 @@ import LandingHeader from "@/components/LandingHeader";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    setToken(new URLSearchParams(window.location.search).get("token") || "");
+    const params = new URLSearchParams(window.location.search);
+    setEmail(params.get("email") || "");
+    setCodeSent(params.get("sent") === "1");
   }, []);
 
   const submitReset = async (event) => {
     event.preventDefault();
     setError("");
-    if (!token) {
-      setError("This password reset link is invalid or missing its token.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter the email address that received the reset code.");
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      setError("Enter the six-digit code sent to your email.");
+      return;
+    }
+    if (password.length < 10) {
+      setError("Your password must be at least 10 characters long.");
       return;
     }
     if (password !== confirmPassword) {
@@ -35,7 +47,11 @@ export default function ResetPasswordPage() {
       const response = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          code,
+          password,
+        }),
       });
       let result;
       try {
@@ -44,7 +60,7 @@ export default function ResetPasswordPage() {
         throw new Error("The password reset service returned an unreadable response.");
       }
 
-      if (!response.ok || result?.success === false) {
+      if (!response.ok || result?.success !== true) {
         throw new Error(result?.message || "We couldn't reset your password.");
       }
       router.replace("/login?reset=1");
@@ -70,15 +86,45 @@ export default function ResetPasswordPage() {
           <span className="eyebrow">ACCOUNT RECOVERY</span>
           <h1>Reset your password</h1>
           <p className="register-intro">
-            Choose a new password for your AH Delivery account.
+            Enter the six-digit code we emailed you, then choose a new password.
           </p>
 
+          {codeSent && (
+            <p className="register-message register-success" role="status">
+              If an account exists for {email}, a reset code is on its way.
+            </p>
+          )}
+
           <form className="register-form" onSubmit={submitReset}>
+            <label htmlFor="reset-email">Email address</label>
+            <input
+              autoComplete="email"
+              id="reset-email"
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              type="email"
+              value={email}
+            />
+
+            <label htmlFor="reset-code">Six-digit code</label>
+            <input
+              autoComplete="one-time-code"
+              id="reset-code"
+              inputMode="numeric"
+              maxLength={6}
+              onChange={(event) =>
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              pattern="[0-9]{6}"
+              required
+              value={code}
+            />
+
             <label htmlFor="reset-password">New password</label>
             <input
               autoComplete="new-password"
               id="reset-password"
-              minLength={8}
+              minLength={10}
               onChange={(event) => setPassword(event.target.value)}
               required
               type="password"
@@ -106,6 +152,10 @@ export default function ResetPasswordPage() {
           </form>
 
           <p className="register-home-link">
+            <Link href={`/forgot-password?email=${encodeURIComponent(email)}`}>
+              Send another code
+            </Link>
+            {" · "}
             <Link href="/login">Back to login</Link>
           </p>
         </div>

@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FaArrowRight, FaShippingFast } from "react-icons/fa";
 import LandingHeader from "@/components/LandingHeader";
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setEmail(new URLSearchParams(window.location.search).get("email") || "");
+  }, []);
 
   const submitRequest = async (event) => {
     event.preventDefault();
     setError("");
-    setNotice("");
     setIsSubmitting(true);
 
     try {
@@ -30,14 +34,14 @@ export default function ForgotPasswordPage() {
         throw new Error("The password recovery service returned an unreadable response.");
       }
 
-      if (!response.ok || result?.success === false) {
+      if (!response.ok || result?.success !== true) {
         throw new Error(
           result?.message || "We couldn't request a password reset. Please try again."
         );
       }
-      setNotice(
-        result?.message ||
-          "If an account exists for this email, password reset instructions will be sent."
+      const normalizedEmail = email.trim().toLowerCase();
+      router.push(
+        `/reset-password?email=${encodeURIComponent(normalizedEmail)}&sent=1`
       );
     } catch (requestError) {
       setError(
@@ -61,7 +65,7 @@ export default function ForgotPasswordPage() {
           <span className="eyebrow">ACCOUNT RECOVERY</span>
           <h1>Forgot your password?</h1>
           <p className="register-intro">
-            Enter your account email and we’ll send instructions to reset your password.
+            Enter your account email and we’ll send a six-digit reset code.
           </p>
 
           <form className="register-form" onSubmit={submitRequest}>
@@ -79,12 +83,8 @@ export default function ForgotPasswordPage() {
             {error && (
               <p className="register-message register-error" role="alert">{error}</p>
             )}
-            {notice && (
-              <p className="register-message register-success" role="status">{notice}</p>
-            )}
-
             <button className="button register-submit" disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Sending…" : "Send reset instructions"}
+              {isSubmitting ? "Sending…" : "Send reset code"}
               {!isSubmitting && <FaArrowRight aria-hidden="true" />}
             </button>
           </form>

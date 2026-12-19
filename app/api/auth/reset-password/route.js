@@ -1,3 +1,5 @@
+import { NextResponse } from "next/server";
+
 const RESET_PASSWORD_ENDPOINT =
   "https://ahlogisticsbe.onrender.com/api/auth/reset-password";
 
@@ -9,15 +11,18 @@ export async function POST(request) {
     return Response.json({ message: "Request body must be valid JSON." }, { status: 400 });
   }
 
-  const { token, password } = payload ?? {};
+  const { email, code, password } = payload ?? {};
+  const normalizedEmail =
+    typeof email === "string" ? email.trim().toLowerCase() : "";
   if (
-    typeof token !== "string" ||
-    !token.trim() ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+    typeof code !== "string" ||
+    !/^\d{6}$/.test(code.trim()) ||
     typeof password !== "string" ||
-    password.length < 8
+    password.length < 10
   ) {
     return Response.json(
-      { message: "A valid reset token and password of at least 8 characters are required." },
+      { message: "A valid email, six-digit code, and password of at least 10 characters are required." },
       { status: 400 }
     );
   }
@@ -27,7 +32,11 @@ export async function POST(request) {
     upstream = await fetch(RESET_PASSWORD_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: token.trim(), password }),
+      body: JSON.stringify({
+        email: normalizedEmail,
+        code: code.trim(),
+        password,
+      }),
       cache: "no-store",
     });
   } catch (error) {
@@ -41,6 +50,36 @@ export async function POST(request) {
   const responseBody = await upstream.text();
   if (!responseBody) {
     return new Response(null, { status: upstream.status });
+  }
+
+  let result;
+  try {
+    result = JSON.parse(responseBody);
+  } catch {
+    result = null;
+  }
+
+  if (upstream.ok && result?.success === true) {
+    const response = NextResponse.json(result, { status: upstream.status });
+    const cookieOptions = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    };
+
+    for (const cookieName of [
+      "ah_access_token",
+      "ah_refresh_token",
+      "ah_user_profile",
+      "ah_rider_access_token",
+      "ah_rider_refresh_token",
+    ]) {
+      response.cookies.set(cookieName, "", cookieOptions);
+    }
+
+    return response;
   }
 
   const contentType = upstream.headers.get("content-type");
