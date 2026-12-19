@@ -2789,9 +2789,56 @@
 }
 
 .admin-user-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 30px;
   padding: 0 9px;
   color: #a63b3b;
+}
+
+.admin-user-remove:disabled,
+.admin-user-row-action:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.admin-user-inline-select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.admin-user-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-user-row-action {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid var(--admin-line);
+  border-radius: 7px;
+  background: #fff;
+  color: #405d4b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.admin-user-row-action-muted {
+  color: #68736c;
 }
 
 .admin-user-empty {

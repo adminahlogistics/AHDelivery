@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  FaCheck,
+  FaEdit,
   FaSearch,
   FaTimes,
+  FaTrash,
   FaUserPlus,
   FaUsers,
 } from "react-icons/fa";
@@ -28,6 +31,12 @@ export default function AdminUsersPage() {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [editingStaffId, setEditingStaffId] = useState("");
+  const [editRole, setEditRole] = useState("");
+  const [editStatus, setEditStatus] = useState("");
+  const [busyStaffId, setBusyStaffId] = useState("");
+  const [busyInviteId, setBusyInviteId] = useState("");
 
   const filteredStaff = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -146,6 +155,74 @@ export default function AdminUsersPage() {
     }
   };
 
+  const startEditingStaff = (member) => {
+    setEditingStaffId(member.id);
+    setEditRole(member.role);
+    setEditStatus(member.status);
+    setActionError("");
+    setNotice("");
+  };
+
+  const saveStaff = async (member) => {
+    setActionError("");
+    setNotice("");
+    setBusyStaffId(member.id);
+
+    try {
+      const response = await fetch(
+        `/api/admin/staff/${encodeURIComponent(member.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: editRole, status: editStatus }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || result?.success !== true || !result.staff) {
+        throw new Error(result?.message || "Could not update the staff account.");
+      }
+
+      setStaff((current) =>
+        current.map((item) => item.id === member.id ? result.staff : item)
+      );
+      setEditingStaffId("");
+      setNotice(`Updated access for ${result.staff.name}.`);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not update the staff account."
+      );
+    } finally {
+      setBusyStaffId("");
+    }
+  };
+
+  const revokeInvite = async (invite) => {
+    if (!window.confirm(`Cancel the invitation for ${invite.email}?`)) return;
+
+    setActionError("");
+    setNotice("");
+    setBusyInviteId(invite.id);
+    try {
+      const response = await fetch(
+        `/api/admin/staff/invites/${encodeURIComponent(invite.id)}`,
+        { method: "DELETE" }
+      );
+      const result = await response.json();
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.message || "Could not cancel the invitation.");
+      }
+
+      setInvites((current) => current.filter((item) => item.id !== invite.id));
+      setNotice(`Cancelled the invitation for ${invite.email}.`);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not cancel the invitation."
+      );
+    } finally {
+      setBusyInviteId("");
+    }
+  };
+
   return (
     <main className="admin-content">
       <header className="admin-topbar">
@@ -180,6 +257,9 @@ export default function AdminUsersPage() {
 
       {loadingError && (
         <p className="admin-user-form-error" role="alert">{loadingError}</p>
+      )}
+      {actionError && (
+        <p className="admin-user-form-error" role="alert">{actionError}</p>
       )}
       {notice && <p className="admin-user-notice" role="status">{notice}</p>}
 
@@ -288,6 +368,7 @@ export default function AdminUsersPage() {
                   <th scope="col">Email address</th>
                   <th scope="col">Role</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -295,8 +376,80 @@ export default function AdminUsersPage() {
                   <tr key={member.id}>
                     <td>{member.name}</td>
                     <td>{member.email}</td>
-                    <td><span className="admin-user-role">{member.role}</span></td>
-                    <td>{member.status}</td>
+                    {editingStaffId === member.id ? (
+                      <>
+                        <td>
+                          <select
+                            aria-label={`Role for ${member.name}`}
+                            className="admin-user-inline-select"
+                            onChange={(event) => setEditRole(event.target.value)}
+                            value={editRole}
+                          >
+                            {ADMIN_ROLES.map((adminRole) => (
+                              <option key={adminRole.value} value={adminRole.value}>
+                                {adminRole.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <select
+                            aria-label={`Status for ${member.name}`}
+                            className="admin-user-inline-select"
+                            onChange={(event) => setEditStatus(event.target.value)}
+                            value={editStatus}
+                          >
+                            {["active", "inactive"].map((status) => (
+                              <option key={status} value={status}>
+                                {status}
+                              </option>
+                            ))}
+                            {!["active", "inactive"].includes(editStatus) && (
+                              <option value={editStatus}>{editStatus}</option>
+                            )}
+                          </select>
+                        </td>
+                        <td>
+                          <div className="admin-user-row-actions">
+                            <button
+                              aria-label={`Save changes for ${member.name}`}
+                              className="admin-user-row-action"
+                              disabled={busyStaffId === member.id}
+                              onClick={() => saveStaff(member)}
+                              type="button"
+                            >
+                              <FaCheck aria-hidden="true" />
+                              Save
+                            </button>
+                            <button
+                              className="admin-user-row-action admin-user-row-action-muted"
+                              disabled={busyStaffId === member.id}
+                              onClick={() => setEditingStaffId("")}
+                              type="button"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td><span className="admin-user-role">{member.role}</span></td>
+                        <td>{member.status}</td>
+                        <td>
+                          <button
+                            aria-label={`Edit ${member.name}`}
+                            className="admin-user-row-action"
+                            disabled={busyStaffId === member.id}
+                            onClick={() => startEditingStaff(member)}
+                            type="button"
+                          >
+                            <FaEdit aria-hidden="true" />
+                            Edit
+                          </button>
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -334,6 +487,7 @@ export default function AdminUsersPage() {
                   <th scope="col">Email address</th>
                   <th scope="col">Role</th>
                   <th scope="col">Expires</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -346,6 +500,17 @@ export default function AdminUsersPage() {
                       {invite.expiresAt
                         ? new Date(invite.expiresAt).toLocaleString()
                         : "—"}
+                    </td>
+                    <td>
+                      <button
+                        className="admin-user-remove"
+                        disabled={!invite.id || busyInviteId === invite.id}
+                        onClick={() => revokeInvite(invite)}
+                        type="button"
+                      >
+                        <FaTrash aria-hidden="true" />
+                        {busyInviteId === invite.id ? "Cancelling…" : "Cancel invite"}
+                      </button>
                     </td>
                   </tr>
                 ))}
