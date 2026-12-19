@@ -8,6 +8,7 @@ import {
   FaChevronDown,
   FaClipboardList,
   FaCog,
+  FaHistory,
   FaMapMarkerAlt,
   FaShippingFast,
   FaThLarge,
@@ -21,6 +22,7 @@ const navigation = [
   { label: "Riders", href: "/admin/riders", icon: FaShippingFast },
   { label: "Delivery zones", href: "/admin/zones", icon: FaMapMarkerAlt },
   { label: "Customers", href: "/admin/customers", icon: FaUsers },
+  { label: "Audit logs", href: "/admin/audit-logs", icon: FaHistory },
 ];
 
 export default function AdminSidebar() {
@@ -47,9 +49,11 @@ export default function AdminSidebar() {
             label === "Riders" && pathname.startsWith("/admin/riders") ||
             label === "Delivery zones" && pathname.startsWith("/admin/zones") ||
             label === "Customers" && pathname.startsWith("/admin/customers");
+          const currentActive =
+            isActive || label === "Audit logs" && pathname.startsWith("/admin/audit-logs");
           return (
             <Link
-              className={`admin-nav-item${isActive ? " admin-nav-active" : ""}`}
+              className={`admin-nav-item${currentActive ? " admin-nav-active" : ""}`}
               href={href}
               key={label}
             >

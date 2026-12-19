@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FaSearch,
   FaTimes,
@@ -16,7 +16,10 @@ const ADMIN_ROLES = [
 ];
 
 export default function AdminUsersPage() {
-  const [admins, setAdmins] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [invites, setInvites] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingError, setLoadingError] = useState("");
   const [query, setQuery] = useState("");
   const [showAdminForm, setShowAdminForm] = useState(false);
   const [name, setName] = useState("");
@@ -26,14 +29,52 @@ export default function AdminUsersPage() {
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const filteredAdmins = useMemo(() => {
+  const filteredStaff = useMemo(() => {
     const search = query.trim().toLowerCase();
-    if (!search) return admins;
-    return admins.filter((admin) =>
-      [admin.name, admin.email, admin.role]
-        .some((value) => value.toLowerCase().includes(search))
+    if (!search) return staff;
+    return staff.filter((member) =>
+      [member.name, member.email, member.role, member.status]
+        .some((value) => value?.toLowerCase().includes(search))
     );
-  }, [admins, query]);
+  }, [staff, query]);
+
+  const filteredInvites = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    if (!search) return invites;
+    return invites.filter((invite) =>
+      [invite.name, invite.email, invite.role]
+        .some((value) => value?.toLowerCase().includes(search))
+    );
+  }, [invites, query]);
+
+  const loadStaff = useCallback(async () => {
+    setIsLoading(true);
+    setLoadingError("");
+    try {
+      const response = await fetch("/api/admin/staff", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.message || "Could not load staff accounts.");
+      }
+      if (!Array.isArray(result.staff) || !Array.isArray(result.invites)) {
+        throw new Error("The staff service returned an invalid response.");
+      }
+      setStaff(result.staff);
+      setInvites(result.invites);
+      return true;
+    } catch (error) {
+      setLoadingError(
+        error instanceof Error ? error.message : "Could not load staff accounts."
+      );
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStaff();
+  }, [loadStaff]);
 
   const addAdmin = async (event) => {
     event.preventDefault();
@@ -47,8 +88,8 @@ export default function AdminUsersPage() {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    if (admins.some((admin) => admin.email === normalizedEmail)) {
-      setFormError("An invitation for this email already exists in this session.");
+    if (invites.some((invite) => invite.email === normalizedEmail)) {
+      setFormError("An invitation for this email already exists.");
       return;
     }
 
@@ -84,14 +125,6 @@ export default function AdminUsersPage() {
         );
       }
 
-      setAdmins((current) => [
-        {
-          name: name.trim(),
-          email: normalizedEmail,
-          role: selectedRole.label,
-        },
-        ...current,
-      ]);
       setName("");
       setEmail("");
       setRole("");
@@ -101,6 +134,7 @@ export default function AdminUsersPage() {
           ? result.message
           : `Invitation sent to ${normalizedEmail}.`
       );
+      await loadStaff();
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -144,6 +178,9 @@ export default function AdminUsersPage() {
         </button>
       </section>
 
+      {loadingError && (
+        <p className="admin-user-form-error" role="alert">{loadingError}</p>
+      )}
       {notice && <p className="admin-user-notice" role="status">{notice}</p>}
 
       {showAdminForm && (
@@ -222,25 +259,27 @@ export default function AdminUsersPage() {
         </section>
       )}
 
-      <section className="admin-user-section" aria-labelledby="admin-list-heading">
+      <section className="admin-user-section" aria-labelledby="staff-list-heading">
         <div className="admin-user-section-heading">
           <div>
             <p className="admin-eyebrow">ACCESS</p>
-            <h2 id="admin-list-heading">Invitations sent ({admins.length})</h2>
+            <h2 id="staff-list-heading">Staff accounts ({staff.length})</h2>
           </div>
           <label className="admin-search">
             <FaSearch aria-hidden="true" />
             <input
-              aria-label="Search invitations"
+              aria-label="Search staff and invitations"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, email, or role"
+              placeholder="Search name, email, role, or status"
               type="search"
               value={query}
             />
           </label>
         </div>
 
-        {filteredAdmins.length ? (
+        {isLoading ? (
+          <p role="status">Loading staff accounts…</p>
+        ) : filteredStaff.length ? (
           <div className="admin-user-table-wrap">
             <table className="admin-user-table">
               <thead>
@@ -248,14 +287,16 @@ export default function AdminUsersPage() {
                   <th scope="col">Name</th>
                   <th scope="col">Email address</th>
                   <th scope="col">Role</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredAdmins.map((admin) => (
-                  <tr key={admin.email}>
-                    <td>{admin.name}</td>
-                    <td>{admin.email}</td>
-                    <td><span className="admin-user-role">{admin.role}</span></td>
+                {filteredStaff.map((member) => (
+                  <tr key={member.id}>
+                    <td>{member.name}</td>
+                    <td>{member.email}</td>
+                    <td><span className="admin-user-role">{member.role}</span></td>
+                    <td>{member.status}</td>
                   </tr>
                 ))}
               </tbody>
@@ -264,11 +305,61 @@ export default function AdminUsersPage() {
         ) : (
           <div className="admin-user-empty">
             <span className="admin-user-empty-icon"><FaUsers aria-hidden="true" /></span>
-            <h3>{query ? "No invitations found" : "No invitations sent"}</h3>
+            <h3>{query ? "No staff accounts found" : "No staff accounts"}</h3>
+            <p>
+              {query
+                ? "Try a different name, email, role, or status."
+                : "Staff accounts will appear here when available."}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="admin-user-section" aria-labelledby="invite-list-heading">
+        <div className="admin-user-section-heading">
+          <div>
+            <p className="admin-eyebrow">PENDING ACCESS</p>
+            <h2 id="invite-list-heading">Invitations ({invites.length})</h2>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <p role="status">Loading invitations…</p>
+        ) : filteredInvites.length ? (
+          <div className="admin-user-table-wrap">
+            <table className="admin-user-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email address</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Expires</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredInvites.map((invite) => (
+                  <tr key={invite.id || invite.email}>
+                    <td>{invite.name}</td>
+                    <td>{invite.email}</td>
+                    <td><span className="admin-user-role">{invite.role}</span></td>
+                    <td>
+                      {invite.expiresAt
+                        ? new Date(invite.expiresAt).toLocaleString()
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="admin-user-empty">
+            <span className="admin-user-empty-icon"><FaUsers aria-hidden="true" /></span>
+            <h3>{query ? "No invitations found" : "No pending invitations"}</h3>
             <p>
               {query
                 ? "Try a different name, email, or role."
-                : "Add an admin and assign their role to send an invitation."}
+                : "Invitations that are waiting to be accepted will appear here."}
             </p>
           </div>
         )}

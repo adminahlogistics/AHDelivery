@@ -13,11 +13,13 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
+  const [passwordReset, setPasswordReset] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setEmail(params.get("email") || "");
     setEmailVerified(params.get("verified") === "1");
+    setPasswordReset(params.get("reset") === "1");
   }, []);
 
   const submitLogin = async (event) => {
@@ -78,6 +80,11 @@ export default function LoginForm() {
               Your email is verified. Log in to continue.
             </p>
           )}
+          {passwordReset && (
+            <p className="register-message register-success" role="status">
+              Your password has been reset. Log in with your new password.
+            </p>
+          )}
 
           <form className="register-form" onSubmit={submitLogin}>
             <label htmlFor="login-email">Email address</label>
@@ -101,6 +108,9 @@ export default function LoginForm() {
               type="password"
               value={password}
             />
+            <p className="register-home-link">
+              <Link href="/forgot-password">Forgot your password?</Link>
+            </p>
 
             {error && (
               <p className="register-message register-error" role="alert">
