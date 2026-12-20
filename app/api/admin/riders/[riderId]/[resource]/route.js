@@ -14,6 +14,7 @@ const methods = {
   reviews: ["GET"],
   notifications: ["POST"],
   messages: ["POST"],
+  "document-reminder": ["POST"],
 };
 
 async function handle(request, context) {

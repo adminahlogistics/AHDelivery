@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FaSearch, FaUserPlus } from "react-icons/fa";
+import Link from "next/link";
+import { FaEllipsisV, FaSearch, FaUserPlus } from "react-icons/fa";
 import RiderOnboardingWizard from "@/components/admin/RiderOnboardingWizard";
 import { getRiderHub, getRiderHubLabel, RIDER_HUBS } from "@/lib/riderZones";
 
@@ -34,6 +35,10 @@ export default function AdminRidersPage() {
   const [zoneCoverage, setZoneCoverage] = useState({});
   const [zoneErrors, setZoneErrors] = useState({});
   const [zoneSavingId, setZoneSavingId] = useState("");
+  const [openMenuRiderId, setOpenMenuRiderId] = useState("");
+  const [riderActionId, setRiderActionId] = useState("");
+  const [riderActionError, setRiderActionError] = useState("");
+  const [riderActionNotice, setRiderActionNotice] = useState("");
 
   const loadRiders = useCallback(async (isActive = () => true) => {
     setLoading(true);
@@ -177,6 +182,65 @@ export default function AdminRidersPage() {
       }));
     } finally {
       setZoneSavingId("");
+    }
+  };
+
+  const updateRiderStatus = async (rider) => {
+    setRiderActionId(rider.id);
+    setRiderActionError("");
+    setRiderActionNotice("");
+    try {
+      const response = await fetch("/api/admin/riders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          riderId: rider.id,
+          status: rider.status === "active" ? "inactive" : "active",
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not update rider status.");
+      }
+
+      setOpenMenuRiderId("");
+      await loadRiders();
+    } catch (error) {
+      setRiderActionError(
+        error instanceof Error ? error.message : "Could not update rider status."
+      );
+    } finally {
+      setRiderActionId("");
+    }
+  };
+
+  const sendRiderReminder = async (rider) => {
+    setRiderActionId(rider.id);
+    setRiderActionError("");
+    setRiderActionNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/riders/${encodeURIComponent(rider.id)}/document-reminder`,
+        { method: "POST" }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not send the rider reminder.");
+      }
+
+      const missingItems = Array.isArray(result.missing) ? result.missing : [];
+      setRiderActionNotice(
+        missingItems.length
+          ? `Reminder sent to ${rider.name || "the rider"}. Still needed: ${missingItems.join(", ")}.`
+          : `Onboarding reminder sent to ${rider.name || "the rider"}.`
+      );
+      setOpenMenuRiderId("");
+    } catch (error) {
+      setRiderActionError(
+        error instanceof Error ? error.message : "Could not send the rider reminder."
+      );
+    } finally {
+      setRiderActionId("");
     }
   };
 
@@ -388,14 +452,26 @@ export default function AdminRidersPage() {
         {loadingError ? (
           <p className="admin-booking-error" role="alert">{loadingError}</p>
         ) : riders.length ? (
-          <div className="rider-list">
-            {riders.map((rider) => (
+          <>
+            {riderActionError && (
+              <p className="admin-booking-error" role="alert">{riderActionError}</p>
+            )}
+            {riderActionNotice && (
+              <p className="admin-user-notice" role="status">{riderActionNotice}</p>
+            )}
+            <div className="rider-list">
+              {riders.map((rider) => (
               <article className="rider-list-item" key={rider.id}>
                 <span className="admin-customer-avatar" aria-hidden="true">
                   {(rider.name || "R").charAt(0).toUpperCase()}
                 </span>
                 <div className="rider-list-details">
-                  <strong>{rider.name}</strong>
+                  <Link
+                    className="rider-profile-link"
+                    href={`/admin/riders/${encodeURIComponent(rider.id)}`}
+                  >
+                    {rider.name || "Unnamed rider"}
+                  </Link>
                   <span>{rider.email}</span>
                   <div className="rider-list-meta">
                     <span>Assigned hub: {getRiderHubLabel(rider.zone)}</span>
@@ -488,48 +564,68 @@ export default function AdminRidersPage() {
                   {rider.status === "active" ? "Active" : "Inactive"}
                   {rider.hasAccount === false ? " · Invite pending" : ""}
                 </span>
-                <button
-                  className="rider-list-action"
-                  onClick={() => {
-                    setWizardRiderId(rider.id);
-                    setWizardOpen(true);
-                  }}
-                  type="button"
-                >
-                  {rider.onboardingProgress < 100 ? "Continue onboarding" : "Edit profile"}
-                </button>
-                <button
-                  className="rider-list-action rider-list-status-action"
-                  disabled={loading}
-                  onClick={async () => {
-                    setLoadingError("");
-                    try {
-                      const response = await fetch("/api/admin/riders", {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          riderId: rider.id,
-                          status: rider.status === "active" ? "inactive" : "active",
-                        }),
-                      });
-                      const result = await response.json();
-                      if (!response.ok || !result.success) {
-                        throw new Error(result.message || "Could not update rider status.");
-                      }
-                      await loadRiders();
-                    } catch (error) {
-                      setLoadingError(
-                        error instanceof Error ? error.message : "Could not update rider status."
-                      );
+                <div className="rider-row-menu-wrap">
+                  <button
+                    aria-expanded={openMenuRiderId === rider.id}
+                    aria-haspopup="menu"
+                    aria-label={`More actions for ${rider.name || "rider"}`}
+                    className="rider-row-menu-button"
+                    disabled={riderActionId === rider.id}
+                    onClick={() =>
+                      setOpenMenuRiderId((current) =>
+                        current === rider.id ? "" : rider.id
+                      )
                     }
-                  }}
-                  type="button"
-                >
-                  {rider.status === "active" ? "Deactivate" : "Activate"}
-                </button>
+                    type="button"
+                  >
+                    <FaEllipsisV aria-hidden="true" />
+                  </button>
+                  {openMenuRiderId === rider.id && (
+                    <div className="rider-row-action-menu" role="menu">
+                      <Link
+                        href={`/admin/riders/${encodeURIComponent(rider.id)}`}
+                        onClick={() => setOpenMenuRiderId("")}
+                        role="menuitem"
+                      >
+                        View profile &amp; performance
+                      </Link>
+                      <button
+                        onClick={() => {
+                          setWizardRiderId(rider.id);
+                          setWizardOpen(true);
+                          setOpenMenuRiderId("");
+                        }}
+                        role="menuitem"
+                        type="button"
+                      >
+                        {rider.onboardingProgress < 100
+                          ? "Continue onboarding"
+                          : "Edit profile"}
+                      </button>
+                      <button
+                        disabled={riderActionId === rider.id}
+                        onClick={() => sendRiderReminder(rider)}
+                        role="menuitem"
+                        type="button"
+                      >
+                        Send onboarding reminder
+                      </button>
+                      <button
+                        className="rider-row-action-danger"
+                        disabled={riderActionId === rider.id}
+                        onClick={() => updateRiderStatus(rider)}
+                        role="menuitem"
+                        type="button"
+                      >
+                        {rider.status === "active" ? "Deactivate rider" : "Activate rider"}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </article>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         ) : (
           !loading && <p className="admin-booking-empty">
             {query || status || zone

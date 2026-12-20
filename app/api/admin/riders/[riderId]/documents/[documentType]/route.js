@@ -8,7 +8,14 @@ async function handle(request, context) {
   const { riderId, documentType } = await context.params;
   if (
     !/^[A-Za-z0-9_-]{1,100}$/.test(riderId) ||
-    !["proof-of-address", "nin-slip"].includes(documentType)
+    ![
+      "proof-of-address",
+      "nin-slip",
+      "governmentId",
+      "driversLicence",
+      "vehicleRegistration",
+      "insurance",
+    ].includes(documentType)
   ) {
     return notFound();
   }
