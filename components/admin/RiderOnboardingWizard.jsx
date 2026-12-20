@@ -104,6 +104,10 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
       setError("NIN must contain exactly 11 digits.");
       return;
     }
+    if (step === 2 && form.nin && !ninSlipFile) {
+      setError("Attach the NIN slip in this request when submitting the NIN.");
+      return;
+    }
     if (
       !form.name.trim() ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
@@ -122,41 +126,25 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
     }
     setSaving(true);
     try {
-      const uploadDocument = async (riderId, documentType, file) => {
-        const body = new FormData();
-        body.append("file", file);
-        const uploadResponse = await fetch(
-          `/api/admin/riders/${riderId}/documents/${documentType}`,
-          { method: "PUT", body }
-        );
-        const uploadResult = await uploadResponse.json();
-        if (!uploadResponse.ok || uploadResult?.success !== true) {
-          throw new Error(
-            uploadResult?.message || `Could not upload ${documentType}.`
-          );
+      const body = new FormData();
+      body.append("name", form.name.trim());
+      body.append("email", form.email.trim());
+      body.append("phone", form.phone.trim());
+      if (step === 1) {
+        body.append("address", form.address);
+        if (proofFile) body.append("proofOfAddress", proofFile);
+      }
+      if (step === 2) {
+        if (form.bvn) body.append("bvn", form.bvn);
+        if (form.nin) {
+          body.append("nin", form.nin);
+          body.append("ninSlip", ninSlipFile);
         }
-      };
-
-      if (step === 2 && form.nin && ninSlipFile) {
-        await uploadDocument(activeRiderId, "nin-slip", ninSlipFile);
       }
 
-      const stepData =
-        step === 1
-          ? { address: form.address }
-          : step === 2
-            ? { bvn: form.bvn, nin: form.nin }
-            : {};
-      const payload = {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        ...stepData,
-      };
       const response = await fetch(`/api/admin/riders/${activeRiderId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body,
       });
 
       const result = await response.json();
@@ -176,12 +164,8 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
           : progress
       );
 
-      if (step === 1 && proofFile) {
-        await uploadDocument(savedRiderId, "proof-of-address", proofFile);
-      }
-
       if (step === 1) setProofFile(null);
-      if (step === 2 && form.nin && ninSlipFile) setNinSlipFile(null);
+      if (step === 2) setNinSlipFile(null);
       if (step === 2) {
         setForm((current) => ({ ...current, bvn: "", nin: "" }));
       }
