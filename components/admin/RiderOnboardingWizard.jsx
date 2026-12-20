@@ -104,6 +104,22 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
       setError("NIN must contain exactly 11 digits.");
       return;
     }
+    if (
+      !form.name.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
+      !form.phone.trim()
+    ) {
+      setError(
+        "Enter a valid name, email address, and phone number in Contact details before saving."
+      );
+      return;
+    }
+    if (!activeRiderId) {
+      setError(
+        "A rider account cannot be created here because the backend has no POST /api/admin/riders endpoint. Invite the rider first."
+      );
+      return;
+    }
     setSaving(true);
     try {
       const uploadDocument = async (riderId, documentType, file) => {
@@ -125,28 +141,23 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         await uploadDocument(activeRiderId, "nin-slip", ninSlipFile);
       }
 
-      let response;
-      if (step === 0 && !activeRiderId) {
-        throw new Error(
-          "A rider account cannot be created here because the backend has no POST /api/admin/riders endpoint. Invite the rider first."
-        );
-      } else {
-        const payload =
-          step === 0
-            ? {
-                name: form.name,
-                email: form.email,
-                phone: form.phone,
-              }
-            : step === 1
-              ? { address: form.address }
-              : { bvn: form.bvn, nin: form.nin };
-        response = await fetch(`/api/admin/riders/${activeRiderId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      }
+      const stepData =
+        step === 1
+          ? { address: form.address }
+          : step === 2
+            ? { bvn: form.bvn, nin: form.nin }
+            : {};
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        ...stepData,
+      };
+      const response = await fetch(`/api/admin/riders/${activeRiderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
       const result = await response.json();
       if (!response.ok || !result.success) {
