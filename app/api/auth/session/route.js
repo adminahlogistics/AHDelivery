@@ -73,10 +73,25 @@ export async function GET() {
     }
 
     if (!refreshToken) {
-      return NextResponse.json(
-        { authenticated: false, message: result?.message || "Your session has expired. Please sign in again." },
+      const response = NextResponse.json(
+        {
+          authenticated: false,
+          message:
+            result?.message || "Your session has expired. Please sign in again.",
+        },
         { status: 401 }
       );
+      const cookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      };
+      response.cookies.set(accessCookieName, "", cookieOptions);
+      response.cookies.set(refreshCookieName, "", cookieOptions);
+      response.cookies.set("ah_user_profile", "", cookieOptions);
+      return response;
     }
 
     const refreshResponse = await fetch(REFRESH_ENDPOINT, {

@@ -35,7 +35,6 @@ export default function LandingHeader() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [sessionError, setSessionError] = useState("");
-  const [sessionLoaded, setSessionLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -44,24 +43,31 @@ export default function LandingHeader() {
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
+          if (response.status === 401) {
+            if (active) {
+              setUser(null);
+              setSessionError("");
+              router.refresh();
+            }
+            return;
+          }
           throw new Error(result.message || "Could not check your account.");
         }
         if (active) {
-          if (result.authenticated) setUser(result.user);
-          setSessionLoaded(true);
+          setUser(result.authenticated ? result.user : null);
+          setSessionError("");
         }
       })
       .catch((error) => {
         if (active) {
           setSessionError(error.message || "Account status is unavailable.");
-          setSessionLoaded(true);
         }
       });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   const logOut = async () => {
     setSessionError("");
@@ -90,7 +96,7 @@ export default function LandingHeader() {
     "super admin",
     "super_admin",
   ].includes(role);
-  const showGuestNavigation = sessionLoaded && !user && !sessionError;
+  const showGuestNavigation = !user;
 
   const accountControl = user ? (
     <details className="header-account-menu">
@@ -122,7 +128,7 @@ export default function LandingHeader() {
         </button>
       </div>
     </details>
-  ) : sessionLoaded && !sessionError ? (
+  ) : (
     <div className="header-account">
       <Link className="header-login" href="/login">
         Log in
@@ -131,7 +137,7 @@ export default function LandingHeader() {
         Get started <FaArrowRight aria-hidden="true" />
       </Link>
     </div>
-  ) : null;
+  );
 
   return (
     <header className="site-header">
