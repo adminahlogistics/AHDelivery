@@ -59,7 +59,7 @@ body {
   align-items: center;
   gap: 9px;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 10px;
   letter-spacing: 1.1px;
 }
 
@@ -1436,10 +1436,10 @@ body {
 .rider-delivery-actions button,
 .rider-delivery-actions a {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 34px;
   align-items: center;
   justify-content: center;
-  padding: 0 18px;
+  padding: 0 12px;
   border: 1px solid var(--rider-accent);
   border-radius: 8px;
   background: var(--rider-accent);
@@ -4875,7 +4875,7 @@ body {
 
 .rider-availability-toggle {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 34px;
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
@@ -4902,9 +4902,42 @@ body {
   color: #8a6128;
 }
 
+.rider-portal-action-button,
+.rider-portal-secondary-button {
+  display: inline-flex;
+  min-height: 34px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--rider-accent);
+  border-radius: 7px;
+  background: var(--rider-accent);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.rider-portal-secondary-button,
+.rider-portal-form-actions .rider-portal-secondary-button {
+  border-color: var(--rider-line);
+  background: #fff;
+  color: var(--rider-ink);
+}
+
+.rider-portal-action-button:disabled,
+.rider-portal-secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .rider-portal-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -4997,6 +5030,10 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.rider-onboarding-status-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .rider-onboarding-status-summary > div,
@@ -5370,8 +5407,8 @@ body {
 }
 
 .rider-portal-form-actions button {
-  min-height: 38px;
-  padding: 0 15px;
+  min-height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--rider-accent);
   border-radius: 8px;
   background: var(--rider-accent);
@@ -5915,6 +5952,10 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .rider-portal-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .zones-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5965,6 +6006,10 @@ body {
   .rider-portal-metrics-compact {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .rider-onboarding-status-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .rider-portal-metric {

@@ -115,6 +115,26 @@ function displayValue(value) {
   return String(value);
 }
 
+function formatMetric(value, unit = "") {
+  const numericValue =
+    typeof value === "number" && Number.isFinite(value) ? value : 0;
+  const formattedValue = numericValue.toLocaleString("en-NG", {
+    maximumFractionDigits: unit === "km" ? 1 : 0,
+  });
+  return unit ? `${formattedValue} ${unit}` : formattedValue;
+}
+
+function formatDate(value) {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return displayValue(value);
+  return new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 function EmptyState({ children, title = "No records to show yet" }) {
   return (
     <div className="rider-portal-empty">
@@ -146,12 +166,20 @@ function ResourceFeedback({ loading, error, onRetry }) {
   return null;
 }
 
-function DashboardView({ user, setActiveSection, online, setOnline }) {
+function DashboardView({
+  user,
+  setActiveSection,
+  online,
+  setOnline,
+  availabilityInitializing,
+}) {
   const resource = useApiResource("/api/rider/dashboard");
   const onboardingResource = useApiResource("/api/rider/onboarding");
+  const bookingsResource = useApiResource("/api/rider/delivery-bookings");
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [actionError, setActionError] = useState("");
   const dashboard = resource.data?.dashboard || resource.data || {};
+  const deliverySummary = bookingsResource.data?.summary;
   const onboarding =
     onboardingResource.data?.profile || onboardingResource.data?.onboarding || {};
   const onboardingProgress = Number.isFinite(onboarding.onboardingProgress)
@@ -171,12 +199,10 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
     return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
   };
   const metrics = [
-    ["Today's assigned", dashboard.todayAssigned ?? dashboard.assignedToday],
-    ["Completed today", dashboard.completedToday],
-    ["Pending deliveries", dashboard.pendingDeliveries],
-    ["Active deliveries", dashboard.activeDeliveries],
-    ["Today's earnings", dashboard.todayEarnings],
-    ["Total earnings", dashboard.totalEarnings],
+    ["Total orders", formatMetric(deliverySummary?.orderCount)],
+    ["Completed orders", formatMetric(deliverySummary?.completedOrders)],
+    ["Completed trips", formatMetric(deliverySummary?.completedTrips)],
+    ["Ride kilometers", formatMetric(deliverySummary?.totalKilometers, "km")],
   ];
 
   const toggleAvailability = async () => {
@@ -189,7 +215,14 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isAvailable: next }),
       });
-      setOnline(Boolean(result.isAvailable ?? result.available ?? next));
+      setOnline(
+        Boolean(
+          result.isAvailable ??
+            result.available ??
+            result.availability?.online ??
+            next
+        )
+      );
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not update availability."
@@ -214,12 +247,18 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
         <button
           aria-pressed={online}
           className={`rider-availability-toggle${online ? " is-online" : ""}`}
-          disabled={savingAvailability || resource.loading}
+          disabled={savingAvailability || availabilityInitializing}
           onClick={toggleAvailability}
           type="button"
         >
           <span className="rider-status-dot" />
-          {savingAvailability ? "Updating…" : online ? "Online" : "Offline"}
+          {availabilityInitializing
+            ? "Connecting…"
+            : savingAvailability
+              ? "Updating…"
+              : online
+                ? "Online"
+                : "Offline"}
         </button>
       </section>
 
@@ -252,6 +291,17 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
                   {onboardingProgress === null
                     ? "Not available"
                     : `${onboardingProgress}%`}
+                </strong>
+              </div>
+              <div>
+                <span>Onboarding date</span>
+                <strong>
+                  {formatDate(
+                    user.memberSince ||
+                      onboarding.memberSince ||
+                      user.createdAt ||
+                      onboarding.createdAt
+                  )}
                 </strong>
               </div>
             </div>
@@ -305,15 +355,28 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
       />
       {!resource.loading && !resource.error && (
         <>
-          <section className="rider-portal-metrics" aria-label="Delivery statistics">
-            {metrics.map(([label, value]) => (
-              <article className="rider-portal-metric" key={label}>
-                <span>{label}</span>
-                <strong>{displayValue(value)}</strong>
-                <small>Live account data</small>
-              </article>
-            ))}
-          </section>
+          <ResourceFeedback
+            error={bookingsResource.error}
+            loading={bookingsResource.loading}
+            onRetry={bookingsResource.reload}
+          />
+          {!bookingsResource.loading && !bookingsResource.error && (
+            deliverySummary && typeof deliverySummary === "object" ? (
+              <section className="rider-portal-metrics" aria-label="Delivery statistics">
+                {metrics.map(([label, value]) => (
+                  <article className="rider-portal-metric" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                    <small>Live account data</small>
+                  </article>
+                ))}
+              </section>
+            ) : (
+              <p className="admin-booking-error" role="alert">
+                Delivery statistics are not available in the response.
+              </p>
+            )
+          )}
 
           <div className="rider-portal-dashboard-grid">
             <section className="rider-portal-card rider-portal-zone-summary">
@@ -487,7 +550,7 @@ function DeliveriesView({ activeOnly = false }) {
         )}
         {buttons.map(([action, label]) => (
           <button
-            className="admin-action-button"
+            className="rider-portal-action-button"
             disabled={
               disabled ||
               (["arrive_hub", "complete"].includes(action) &&
@@ -672,7 +735,7 @@ function EarningsView() {
   );
 }
 
-function ScheduleView({ online, setOnline }) {
+function ScheduleView({ online, setOnline, availabilityInitializing }) {
   const resource = useApiResource("/api/rider/schedule");
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [attendanceAction, setAttendanceAction] = useState("");
@@ -696,7 +759,14 @@ function ScheduleView({ online, setOnline }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isAvailable: next }),
       });
-      setOnline(Boolean(result.isAvailable ?? result.available ?? next));
+      setOnline(
+        Boolean(
+          result.isAvailable ??
+            result.available ??
+            result.availability?.online ??
+            next
+        )
+      );
       resource.reload();
     } catch (error) {
       setActionError(
@@ -748,11 +818,17 @@ function ScheduleView({ online, setOnline }) {
             <button
               aria-pressed={online}
               className={`rider-availability-toggle${online ? " is-online" : ""}`}
-              disabled={savingAvailability}
+              disabled={savingAvailability || availabilityInitializing}
               onClick={updateAvailability}
               type="button"
             >
-              {savingAvailability ? "Updating…" : online ? "Go offline" : "Go online"}
+              {availabilityInitializing
+                ? "Connecting…"
+                : savingAvailability
+                  ? "Updating…"
+                  : online
+                    ? "Go offline"
+                    : "Go online"}
             </button>
           </div>
           <div className="rider-schedule-controls">
@@ -767,7 +843,7 @@ function ScheduleView({ online, setOnline }) {
             </div>
             <div className="rider-portal-form-actions">
               <button
-                className="admin-action-button"
+                className="rider-portal-action-button"
                 disabled={Boolean(attendanceAction)}
                 onClick={() => recordAttendance("check-in")}
                 type="button"
@@ -775,7 +851,7 @@ function ScheduleView({ online, setOnline }) {
                 {attendanceAction === "check-in" ? "Recording…" : "Check in"}
               </button>
               <button
-                className="rider-wizard-secondary"
+                className="rider-portal-secondary-button"
                 disabled={Boolean(attendanceAction)}
                 onClick={() => recordAttendance("check-out")}
                 type="button"
@@ -1067,7 +1143,11 @@ function SupportView() {
         </label>
         <div className="rider-support-wide rider-portal-form-actions">
           <span>Reports are visible to your Admin team.</span>
-          <button disabled={!description.trim() || saving} type="submit">
+          <button
+            className="rider-portal-action-button"
+            disabled={!description.trim() || saving}
+            type="submit"
+          >
             {saving ? "Submitting…" : "Submit incident"}
           </button>
         </div>
@@ -1100,10 +1180,53 @@ export default function RiderDashboardContent({ user }) {
   const [currentUser, setCurrentUser] = useState(user);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [online, setOnline] = useState(false);
+  const [availabilityInitializing, setAvailabilityInitializing] = useState(true);
+  const [availabilityError, setAvailabilityError] = useState("");
   const [today, setToday] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [profileSyncError, setProfileSyncError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const activateAvailability = async () => {
+      try {
+        const result = await apiRequest("/api/rider/availability", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isAvailable: true }),
+        });
+        if (active) {
+          setOnline(
+            Boolean(
+              result.isAvailable ??
+                result.available ??
+                result.availability?.online ??
+                true
+            )
+          );
+          setAvailabilityError("");
+        }
+      } catch (error) {
+        if (active) {
+          setOnline(false);
+          setAvailabilityError(
+            error instanceof Error
+              ? error.message
+              : "Could not set your availability to online."
+          );
+        }
+      } finally {
+        if (active) setAvailabilityInitializing(false);
+      }
+    };
+
+    activateAvailability();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1198,7 +1321,13 @@ export default function RiderDashboardContent({ user }) {
       case "earnings":
         return <EarningsView />;
       case "schedule":
-        return <ScheduleView online={online} setOnline={setOnline} />;
+        return (
+          <ScheduleView
+            availabilityInitializing={availabilityInitializing}
+            online={online}
+            setOnline={setOnline}
+          />
+        );
       case "performance":
         return <PerformanceView />;
       case "notifications":
@@ -1211,6 +1340,7 @@ export default function RiderDashboardContent({ user }) {
             online={online}
             setActiveSection={setActiveSection}
             setOnline={setOnline}
+            availabilityInitializing={availabilityInitializing}
             user={currentUser}
           />
         );
@@ -1277,7 +1407,11 @@ export default function RiderDashboardContent({ user }) {
             <span>{today}</span>
             <span className={`rider-online-chip${online ? " is-online" : ""}`}>
               <span className="rider-status-dot" />
-              {online ? "Online" : "Offline"}
+              {availabilityInitializing
+                ? "Connecting…"
+                : online
+                  ? "Online"
+                  : "Offline"}
             </span>
           </div>
         </header>
@@ -1286,6 +1420,9 @@ export default function RiderDashboardContent({ user }) {
           {logoutError && <p className="rider-form-preview-message" role="alert">{logoutError}</p>}
           {profileSyncError && (
             <p className="rider-form-preview-message" role="alert">{profileSyncError}</p>
+          )}
+          {availabilityError && (
+            <p className="admin-booking-error" role="alert">{availabilityError}</p>
           )}
           {renderSection()}
         </div>
