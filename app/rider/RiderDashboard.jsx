@@ -148,9 +148,28 @@ function ResourceFeedback({ loading, error, onRetry }) {
 
 function DashboardView({ user, setActiveSection, online, setOnline }) {
   const resource = useApiResource("/api/rider/dashboard");
+  const onboardingResource = useApiResource("/api/rider/onboarding");
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [actionError, setActionError] = useState("");
   const dashboard = resource.data?.dashboard || resource.data || {};
+  const onboarding =
+    onboardingResource.data?.profile || onboardingResource.data?.onboarding || {};
+  const onboardingProgress = Number.isFinite(onboarding.onboardingProgress)
+    ? Math.max(0, Math.min(100, onboarding.onboardingProgress))
+    : null;
+  const onboardingMissing = Array.isArray(onboarding.missing)
+    ? onboarding.missing
+    : [];
+  const accountStatus =
+    typeof onboarding.status === "string"
+      ? onboarding.status.replaceAll("_", " ")
+      : "Unknown";
+  const documentStatus = (document) => {
+    if (!document) return "Not submitted";
+    const status = document.approvalStatus || document.status;
+    if (typeof status !== "string" || !status) return "Submitted";
+    return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
+  };
   const metrics = [
     ["Today's assigned", dashboard.todayAssigned ?? dashboard.assignedToday],
     ["Completed today", dashboard.completedToday],
@@ -202,6 +221,80 @@ function DashboardView({ user, setActiveSection, online, setOnline }) {
           <span className="rider-status-dot" />
           {savingAvailability ? "Updating…" : online ? "Online" : "Offline"}
         </button>
+      </section>
+
+      <section
+        aria-labelledby="rider-onboarding-status-title"
+        className="rider-portal-card rider-onboarding-status"
+      >
+        <div className="rider-portal-card-heading">
+          <div>
+            <p className="admin-eyebrow">ACCOUNT SETUP</p>
+            <h2 id="rider-onboarding-status-title">Onboarding status</h2>
+          </div>
+          <FaCheckCircle aria-hidden="true" />
+        </div>
+        <ResourceFeedback
+          error={onboardingResource.error}
+          loading={onboardingResource.loading}
+          onRetry={onboardingResource.reload}
+        />
+        {!onboardingResource.loading && !onboardingResource.error && (
+          <div className="rider-onboarding-status-content">
+            <div className="rider-onboarding-status-summary">
+              <div>
+                <span>Account status</span>
+                <strong>{accountStatus}</strong>
+              </div>
+              <div>
+                <span>Profile completion</span>
+                <strong>
+                  {onboardingProgress === null
+                    ? "Not available"
+                    : `${onboardingProgress}%`}
+                </strong>
+              </div>
+            </div>
+            {onboardingProgress !== null && (
+              <div
+                aria-label={`Onboarding ${onboardingProgress}% complete`}
+                aria-valuemax={100}
+                aria-valuemin={0}
+                aria-valuenow={onboardingProgress}
+                className="rider-onboarding-progress-track"
+                role="progressbar"
+              >
+                <span style={{ width: `${onboardingProgress}%` }} />
+              </div>
+            )}
+            <div className="rider-onboarding-document-status">
+              <div>
+                <span>Proof of address</span>
+                <strong>{documentStatus(onboarding.proofOfAddress)}</strong>
+              </div>
+              <div>
+                <span>NIN slip</span>
+                <strong>{documentStatus(onboarding.ninSlip)}</strong>
+              </div>
+            </div>
+            {onboardingMissing.length > 0 ? (
+              <div className="rider-onboarding-missing">
+                <h3>Still needed</h3>
+                <ul>
+                  {onboardingMissing.map((item, index) => (
+                    <li key={`${item}-${index}`}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="rider-onboarding-complete" role="status">
+                {onboarding.status === "active"
+                  ? "Your onboarding is complete."
+                  : "No outstanding requirements. Your account is awaiting activation."}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
