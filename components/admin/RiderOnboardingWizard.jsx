@@ -100,25 +100,51 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
     }
 
     setError("");
+    if (step === 2 && form.nin && form.nin.length !== 11) {
+      setError("NIN must contain exactly 11 digits.");
+      return;
+    }
     setSaving(true);
     try {
+      const uploadDocument = async (riderId, documentType, file) => {
+        const body = new FormData();
+        body.append("file", file);
+        const uploadResponse = await fetch(
+          `/api/admin/riders/${riderId}/documents/${documentType}`,
+          { method: "PUT", body }
+        );
+        const uploadResult = await uploadResponse.json();
+        if (!uploadResponse.ok || uploadResult?.success !== true) {
+          throw new Error(
+            uploadResult?.message || `Could not upload ${documentType}.`
+          );
+        }
+      };
+
+      if (step === 2 && form.nin && ninSlipFile) {
+        await uploadDocument(activeRiderId, "nin-slip", ninSlipFile);
+      }
+
       let response;
       if (step === 0 && !activeRiderId) {
         throw new Error(
           "A rider account cannot be created here because the backend has no POST /api/admin/riders endpoint. Invite the rider first."
         );
       } else {
+        const payload =
+          step === 0
+            ? {
+                name: form.name,
+                email: form.email,
+                phone: form.phone,
+              }
+            : step === 1
+              ? { address: form.address }
+              : { bvn: form.bvn, nin: form.nin };
         response = await fetch(`/api/admin/riders/${activeRiderId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: form.name,
-            email: form.email,
-            phone: form.phone,
-            address: form.address,
-            bvn: form.bvn,
-            nin: form.nin,
-          }),
+          body: JSON.stringify(payload),
         });
       }
 
@@ -139,27 +165,12 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
           : progress
       );
 
-      const documentsToUpload = [
-        ["proof-of-address", proofFile],
-        ["nin-slip", ninSlipFile],
-      ].filter(([, file]) => file);
-      for (const [documentType, file] of documentsToUpload) {
-        const body = new FormData();
-        body.append("file", file);
-        const uploadResponse = await fetch(
-          `/api/admin/riders/${savedRiderId}/documents/${documentType}`,
-          { method: "PUT", body }
-        );
-        const uploadResult = await uploadResponse.json();
-        if (!uploadResponse.ok || uploadResult?.success !== true) {
-          throw new Error(
-            uploadResult?.message || `Could not upload ${documentType}.`
-          );
-        }
+      if (step === 1 && proofFile) {
+        await uploadDocument(savedRiderId, "proof-of-address", proofFile);
       }
 
-      setProofFile(null);
-      setNinSlipFile(null);
+      if (step === 1) setProofFile(null);
+      if (step === 2 && form.nin && ninSlipFile) setNinSlipFile(null);
       if (step === 2) {
         setForm((current) => ({ ...current, bvn: "", nin: "" }));
       }
@@ -207,25 +218,31 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
           <h2 id="rider-wizard-title">
             {riderId ? `Complete ${form.name || "rider"}’s profile` : "Onboard a rider"}
           </h2>
-          <p>Save each step as you go. Previously saved steps stay on the rider profile.</p>
+          <p>Choose any step to edit it. Save each step to keep your changes.</p>
         </div>
         <button className="rider-wizard-close" onClick={onClose} type="button">
           Close
         </button>
       </header>
 
-      <nav className="rider-wizard-steps" aria-label="Onboarding progress">
+      <nav className="rider-wizard-steps" aria-label="Onboarding steps">
         {STEPS.map((item, index) => (
-          <div
+          <button
+            aria-current={index === step ? "step" : undefined}
             className={`rider-wizard-step${index === step ? " rider-wizard-step-current" : ""}${index < step ? " rider-wizard-step-done" : ""}`}
+            disabled={saving}
             key={item.title}
+            onClick={() => setStep(index)}
+            type="button"
           >
-            <span>{index < step ? "✓" : index + 1}</span>
-            <div>
+            <span className="rider-wizard-step-number">
+              {index < step ? "✓" : index + 1}
+            </span>
+            <span className="rider-wizard-step-copy">
               <strong>{item.title}</strong>
               <small>{item.description}</small>
-            </div>
-          </div>
+            </span>
+          </button>
         ))}
       </nav>
 
@@ -382,11 +399,13 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
                           nin: event.target.value.replace(/\D/g, "").slice(0, 11),
                         }))
                       }
+                      minLength={11}
                       placeholder={
                         savedIdentity.hasNin
                           ? `Saved ending ${savedIdentity.ninLastFour}; blank keeps it`
                           : "11 digits"
                       }
+                      pattern="[0-9]{11}"
                       type="password"
                       value={form.nin}
                     />
@@ -401,7 +420,7 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
                       onChange={(event) =>
                         setNinSlipFile(event.target.files?.[0] || null)
                       }
-                      required={Boolean(form.nin && !savedNinSlip)}
+                      required={Boolean(form.nin)}
                       type="file"
                     />
                     {savedNinSlip && (

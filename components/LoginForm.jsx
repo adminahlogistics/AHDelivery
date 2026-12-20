@@ -14,12 +14,14 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [passwordReset, setPasswordReset] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setEmail(params.get("email") || "");
     setEmailVerified(params.get("verified") === "1");
     setPasswordReset(params.get("reset") === "1");
+    setSessionExpired(params.get("expired") === "1");
   }, []);
 
   const submitLogin = async (event) => {
@@ -83,6 +85,11 @@ export default function LoginForm() {
           {passwordReset && (
             <p className="register-message register-success" role="status">
               Your password has been reset. Log in with your new password.
+            </p>
+          )}
+          {sessionExpired && (
+            <p className="register-message register-error" role="status">
+              Your session expired after 15 minutes of inactivity. Please sign in again.
             </p>
           )}
 

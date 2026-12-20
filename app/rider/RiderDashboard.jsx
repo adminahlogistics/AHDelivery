@@ -35,6 +35,8 @@ const sectionTitles = Object.fromEntries(
   navigation.map(({ id, label }) => [id, label])
 );
 
+const LIVE_REFRESH_INTERVAL_MS = 15 * 1000;
+
 async function apiRequest(url, options) {
   const response = await fetch(url, options);
   const result = await response.json().catch(() => null);
@@ -53,13 +55,22 @@ function useApiResource(endpoint) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-    apiRequest(endpoint, { cache: "no-store" })
-      .then((result) => {
-        if (active) setData(result);
-      })
-      .catch((loadError) => {
+    let requestInFlight = false;
+    const load = async (showLoading = false) => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      if (showLoading) {
+        setLoading(true);
+        setError("");
+      }
+
+      try {
+        const result = await apiRequest(endpoint, { cache: "no-store" });
+        if (active) {
+          setData(result);
+          setError("");
+        }
+      } catch (loadError) {
         if (active) {
           setError(
             loadError instanceof Error
@@ -67,13 +78,20 @@ function useApiResource(endpoint) {
               : "Could not load this information."
           );
         }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      } finally {
+        requestInFlight = false;
+        if (active && showLoading) setLoading(false);
+      }
+    };
+
+    load(true);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, LIVE_REFRESH_INTERVAL_MS);
 
     return () => {
       active = false;
+      window.clearInterval(interval);
     };
   }, [endpoint, revision]);
 
@@ -986,11 +1004,64 @@ function SupportView() {
 
 export default function RiderDashboardContent({ user }) {
   const router = useRouter();
+  const [currentUser, setCurrentUser] = useState(user);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [online, setOnline] = useState(false);
   const [today, setToday] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [profileSyncError, setProfileSyncError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let requestInFlight = false;
+
+    const refreshProfile = async () => {
+      if (requestInFlight || document.visibilityState !== "visible") return;
+      requestInFlight = true;
+
+      try {
+        const response = await fetch("/api/rider/profile", { cache: "no-store" });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result?.success !== true) {
+          throw new Error(result?.message || "Could not refresh your rider profile.");
+        }
+
+        const profile = result.profile || result.user || result.rider || result.data;
+        if (!profile || typeof profile !== "object") {
+          throw new Error("The rider profile response was incomplete.");
+        }
+
+        if (active) {
+          setCurrentUser((current) => ({ ...current, ...profile }));
+          setProfileSyncError("");
+        }
+      } catch (error) {
+        if (active) {
+          setProfileSyncError(
+            error instanceof Error
+              ? error.message
+              : "Could not refresh your rider profile."
+          );
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    refreshProfile();
+    const interval = window.setInterval(refreshProfile, LIVE_REFRESH_INTERVAL_MS);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshProfile();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     setToday(
@@ -1047,7 +1118,7 @@ export default function RiderDashboardContent({ user }) {
             online={online}
             setActiveSection={setActiveSection}
             setOnline={setOnline}
-            user={user}
+            user={currentUser}
           />
         );
     }
@@ -1066,7 +1137,7 @@ export default function RiderDashboardContent({ user }) {
             {(user.name || "R").trim().charAt(0).toUpperCase()}
           </span>
           <span>
-            <strong>{user.name}</strong>
+            <strong>{currentUser.name}</strong>
             <small>Rider account</small>
           </span>
         </div>
@@ -1120,6 +1191,9 @@ export default function RiderDashboardContent({ user }) {
 
         <div className="rider-portal-content">
           {logoutError && <p className="rider-form-preview-message" role="alert">{logoutError}</p>}
+          {profileSyncError && (
+            <p className="rider-form-preview-message" role="alert">{profileSyncError}</p>
+          )}
           {renderSection()}
         </div>
       </main>

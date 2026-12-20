@@ -1020,6 +1020,7 @@
 
 .rider-wizard-step {
   display: flex;
+  width: 100%;
   min-width: 0;
   align-items: center;
   gap: 10px;
@@ -1028,9 +1029,12 @@
   border-radius: 10px;
   background: #fff;
   color: var(--admin-muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
 
-.rider-wizard-step > span {
+.rider-wizard-step-number {
   display: grid;
   width: 27px;
   height: 27px;
@@ -1043,7 +1047,7 @@
   font-weight: 700;
 }
 
-.rider-wizard-step > div {
+.rider-wizard-step-copy {
   display: grid;
   min-width: 0;
   gap: 3px;
@@ -1069,8 +1073,8 @@
   background: #fff8f6;
 }
 
-.rider-wizard-step-current > span,
-.rider-wizard-step-done > span {
+.rider-wizard-step-current > .rider-wizard-step-number,
+.rider-wizard-step-done > .rider-wizard-step-number {
   background: var(--admin-accent);
   color: #fff;
 }
