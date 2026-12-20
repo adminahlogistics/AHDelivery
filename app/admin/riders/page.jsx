@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FaSearch, FaUserPlus } from "react-icons/fa";
 import RiderOnboardingWizard from "@/components/admin/RiderOnboardingWizard";
+import { getRiderHub, getRiderHubLabel, RIDER_HUBS } from "@/lib/riderZones";
 
 export default function AdminRidersPage() {
   const [riders, setRiders] = useState([]);
@@ -29,6 +30,10 @@ export default function AdminRidersPage() {
   const [inviteNotice, setInviteNotice] = useState("");
   const [isInviting, setIsInviting] = useState(false);
   const [riderInvites, setRiderInvites] = useState([]);
+  const [zoneDrafts, setZoneDrafts] = useState({});
+  const [zoneCoverage, setZoneCoverage] = useState({});
+  const [zoneErrors, setZoneErrors] = useState({});
+  const [zoneSavingId, setZoneSavingId] = useState("");
 
   const loadRiders = useCallback(async (isActive = () => true) => {
     setLoading(true);
@@ -69,6 +74,7 @@ export default function AdminRidersPage() {
           result.riders.map((rider) => ({
             ...rider,
             id: rider.id || rider._id,
+            zone: getRiderHub(rider.zone),
             onboardingProgress: rider.onboardingProgress ?? 0,
           }))
         );
@@ -114,6 +120,64 @@ export default function AdminRidersPage() {
         a.name.localeCompare(b.name)
       );
     });
+  };
+
+  const saveRiderZone = async (rider) => {
+    const hub = Object.prototype.hasOwnProperty.call(zoneDrafts, rider.id)
+      ? zoneDrafts[rider.id]
+      : getRiderHub(rider.zone);
+    if (hub === getRiderHub(rider.zone)) return;
+
+    setZoneSavingId(rider.id);
+    setZoneErrors((current) => ({ ...current, [rider.id]: "" }));
+    try {
+      const response = await fetch(
+        `/api/admin/riders/${encodeURIComponent(rider.id)}/zone`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ zone: hub || null }),
+        }
+      );
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.message || "Could not update this rider's hub.");
+      }
+
+      if (
+        hub &&
+        (!result.zone ||
+          getRiderHub(result.zone) !== hub ||
+          !Array.isArray(result.zone.coveredAreas))
+      ) {
+        throw new Error("The hub assignment response was incomplete.");
+      }
+
+      const savedHub = hub ? getRiderHub(result.zone) : "";
+      setRiders((current) =>
+        current.map((item) =>
+          item.id === rider.id ? { ...item, zone: savedHub } : item
+        )
+      );
+      setZoneDrafts((current) => ({ ...current, [rider.id]: savedHub }));
+      setZoneCoverage((current) => ({
+        ...current,
+        [rider.id]: Array.isArray(result.zone?.coveredAreas)
+          ? result.zone.coveredAreas
+          : [],
+      }));
+      await loadRiders();
+    } catch (error) {
+      setZoneErrors((current) => ({
+        ...current,
+        [rider.id]:
+          error instanceof Error
+            ? error.message
+            : "Could not update this rider's hub.",
+      }));
+    } finally {
+      setZoneSavingId("");
+    }
   };
 
   const inviteRider = async (event) => {
@@ -301,9 +365,9 @@ export default function AdminRidersPage() {
               value={zone}
             >
               <option value="">All zones</option>
-              <option value="yaba">Yaba</option>
-              <option value="oshodi">Oshodi</option>
-              <option value="island">Island</option>
+              {RIDER_HUBS.map((hub) => (
+                <option key={hub.id} value={hub.id}>{hub.label}</option>
+              ))}
             </select>
           </label>
           <label>
@@ -334,7 +398,7 @@ export default function AdminRidersPage() {
                   <strong>{rider.name}</strong>
                   <span>{rider.email}</span>
                   <div className="rider-list-meta">
-                    <span>Zone: {rider.zone || "Not assigned"}</span>
+                    <span>Assigned hub: {getRiderHubLabel(rider.zone)}</span>
                     <span>
                       Email: {rider.emailVerified === true
                         ? "Verified"
@@ -349,6 +413,55 @@ export default function AdminRidersPage() {
                     </span>
                     {rider.availability?.assignmentsPaused && (
                       <span>Assignments paused</span>
+                    )}
+                  </div>
+                  <div className="rider-zone-assignment">
+                    <label htmlFor={`rider-zone-${rider.id}`}>Assign or reassign hub</label>
+                    <div className="rider-zone-assignment-controls">
+                      <select
+                        disabled={loading || Boolean(zoneSavingId)}
+                        id={`rider-zone-${rider.id}`}
+                        onChange={(event) => {
+                          setZoneDrafts((current) => ({
+                            ...current,
+                            [rider.id]: event.target.value,
+                          }));
+                          setZoneErrors((current) => ({ ...current, [rider.id]: "" }));
+                        }}
+                        value={zoneDrafts[rider.id] ?? getRiderHub(rider.zone)}
+                      >
+                        <option value="">Unassigned</option>
+                        {RIDER_HUBS.map((hub) => (
+                          <option key={hub.id} value={hub.id}>{hub.label}</option>
+                        ))}
+                      </select>
+                      <button
+                        className="rider-list-action"
+                        disabled={
+                          loading ||
+                          Boolean(zoneSavingId) ||
+                          (zoneDrafts[rider.id] ?? getRiderHub(rider.zone)) ===
+                            getRiderHub(rider.zone)
+                        }
+                        onClick={() => saveRiderZone(rider)}
+                        type="button"
+                      >
+                        {zoneSavingId === rider.id
+                          ? "Saving…"
+                          : getRiderHub(rider.zone)
+                            ? "Reassign hub"
+                            : "Assign hub"}
+                      </button>
+                    </div>
+                    {zoneErrors[rider.id] && (
+                      <span className="rider-zone-error" role="alert">
+                        {zoneErrors[rider.id]}
+                      </span>
+                    )}
+                    {zoneCoverage[rider.id]?.length > 0 && (
+                      <span className="rider-zone-coverage">
+                        Covered areas: {zoneCoverage[rider.id].join(", ")}
+                      </span>
                     )}
                   </div>
                   <div className="rider-progress">

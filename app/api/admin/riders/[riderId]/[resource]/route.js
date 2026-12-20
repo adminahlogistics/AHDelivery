@@ -6,6 +6,7 @@ import {
 
 const methods = {
   account: ["PUT"],
+  zone: ["PUT"],
   deliveries: ["GET"],
   performance: ["GET"],
   statistics: ["GET"],

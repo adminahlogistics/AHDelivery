@@ -1283,6 +1283,64 @@
   white-space: normal;
 }
 
+.rider-zone-assignment {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 9px;
+  border: 1px solid var(--admin-line);
+  border-radius: 9px;
+  background: #fbfcfb;
+}
+
+.rider-zone-assignment > label {
+  color: var(--admin-muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.rider-zone-assignment-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.rider-zone-assignment-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--admin-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 10px;
+}
+
+.rider-zone-assignment-controls .rider-list-action {
+  margin-left: 0;
+}
+
+.rider-list-details .rider-zone-error,
+.rider-list-details .rider-zone-coverage {
+  display: block;
+  overflow: visible;
+  font-size: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.rider-list-details .rider-zone-error {
+  color: #a63535;
+}
+
+.rider-list-details .rider-zone-coverage {
+  color: #4e6755;
+}
+
 .rider-list-phone {
   text-decoration: none;
 }

@@ -1,145 +1,174 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  FaEdit,
   FaMapMarkerAlt,
-  FaPlus,
   FaSearch,
   FaShippingFast,
   FaUsers,
 } from "react-icons/fa";
+import { getRiderHub, getRiderHubLabel, RIDER_HUBS } from "@/lib/riderZones";
 
-const EMPTY_ZONE = {
-  name: "",
-  code: "",
-  description: "",
-  state: "",
-  city: "",
-  coveredAreas: "",
-};
+const RIDERS_PAGE_SIZE = 50;
+
+async function requestJson(url, options) {
+  const response = await fetch(url, options);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.success !== true) {
+    throw new Error(result?.message || "The request could not be completed.");
+  }
+  return result;
+}
+
+function getRiderId(rider) {
+  return rider.id || rider._id;
+}
 
 export default function DeliveryZonesPage() {
-  const [zones, setZones] = useState([]);
-  const [assignments, setAssignments] = useState([]);
-  const [zoneForm, setZoneForm] = useState(EMPTY_ZONE);
-  const [riderEmail, setRiderEmail] = useState("");
-  const [assignmentZone, setAssignmentZone] = useState("");
-  const [editingId, setEditingId] = useState("");
+  const [riders, setRiders] = useState([]);
+  const [coverageByRider, setCoverageByRider] = useState({});
+  const [selectedRiderId, setSelectedRiderId] = useState("");
+  const [selectedHub, setSelectedHub] = useState("");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [error, setError] = useState("");
+  const [hubFilter, setHubFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadingError, setLoadingError] = useState("");
+  const [assignmentError, setAssignmentError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const visibleZones = useMemo(() => {
+  const loadRiders = useCallback(async () => {
+    setLoading(true);
+    setLoadingError("");
+    try {
+      const firstPage = await requestJson(
+        `/api/admin/riders?page=1&pageSize=${RIDERS_PAGE_SIZE}`,
+        { cache: "no-store" }
+      );
+      if (
+        !Array.isArray(firstPage.riders) ||
+        !Number.isInteger(firstPage.pagination?.totalPages) ||
+        firstPage.pagination.totalPages < 0
+      ) {
+        throw new Error("The rider list response was incomplete.");
+      }
+
+      const allRiders = [...firstPage.riders];
+      for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+        const pageResult = await requestJson(
+          `/api/admin/riders?page=${page}&pageSize=${RIDERS_PAGE_SIZE}`,
+          { cache: "no-store" }
+        );
+        if (!Array.isArray(pageResult.riders)) {
+          throw new Error("The rider list response was incomplete.");
+        }
+        allRiders.push(...pageResult.riders);
+      }
+
+      if (allRiders.some((rider) => !getRiderId(rider))) {
+        throw new Error("A rider record is missing its profile ID.");
+      }
+
+      setRiders(
+        allRiders
+          .map((rider) => ({
+            ...rider,
+            id: getRiderId(rider),
+            zone: getRiderHub(rider.zone),
+          }))
+          .sort((left, right) =>
+            String(left.name || "").localeCompare(String(right.name || ""))
+          )
+      );
+    } catch (error) {
+      setLoadingError(
+        error instanceof Error ? error.message : "Could not load rider accounts."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRiders();
+  }, [loadRiders]);
+
+  const selectedRider = riders.find((rider) => rider.id === selectedRiderId);
+  const assignedRiders = useMemo(
+    () => riders.filter((rider) => getRiderHub(rider.zone)),
+    [riders]
+  );
+  const visibleRiders = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return zones.filter((zone) => {
-      const matchesStatus = filter === "all" || zone.status === filter;
+    return assignedRiders.filter((rider) => {
+      const hub = getRiderHub(rider.zone);
+      const matchesHub = hubFilter === "all" || hub === hubFilter;
       const matchesSearch =
         !search ||
-        [zone.name, zone.code, zone.state, zone.city, ...zone.coveredAreas]
-          .some((value) => value.toLowerCase().includes(search));
-      return matchesStatus && matchesSearch;
+        [rider.name, rider.email, rider.phone, hub]
+          .some((value) => String(value || "").toLowerCase().includes(search));
+      return matchesHub && matchesSearch;
     });
-  }, [filter, query, zones]);
+  }, [assignedRiders, hubFilter, query]);
 
-  const updateZoneForm = (event) => {
-    const { name, value } = event.target;
-    setZoneForm((current) => ({ ...current, [name]: value }));
-  };
-
-  const saveZone = (event) => {
+  const assignHub = async (event) => {
     event.preventDefault();
-    setError("");
+    setAssignmentError("");
     setNotice("");
 
-    const code = zoneForm.code.trim().toUpperCase();
-    const duplicateCode = zones.some(
-      (zone) => zone.code === code && zone.id !== editingId
-    );
-    if (duplicateCode) {
-      setError("Each zone must have a unique code.");
+    if (!selectedRiderId || !selectedHub) {
+      setAssignmentError("Select a rider and delivery hub.");
       return;
     }
 
-    const savedZone = {
-      ...zoneForm,
-      id: editingId || String(Date.now()),
-      code,
-      name: zoneForm.name.trim(),
-      description: zoneForm.description.trim(),
-      state: zoneForm.state.trim(),
-      city: zoneForm.city.trim(),
-      coveredAreas: zoneForm.coveredAreas
-        .split(",")
-        .map((area) => area.trim())
-        .filter(Boolean),
-      status: editingId
-        ? zones.find((zone) => zone.id === editingId)?.status || "active"
-        : "active",
-      updatedAt: new Date().toISOString(),
-    };
+    setSaving(true);
+    try {
+      const result = await requestJson(
+        `/api/admin/riders/${encodeURIComponent(selectedRiderId)}/zone`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ zone: selectedHub }),
+        }
+      );
+      if (
+        !result.zone ||
+        getRiderHub(result.zone) !== selectedHub ||
+        !Array.isArray(result.zone.coveredAreas)
+      ) {
+        throw new Error("The hub assignment response was incomplete.");
+      }
+      const assignedHub = getRiderHub(result.zone);
+      const assignedAreas = result.zone.coveredAreas;
+      const riderName = selectedRider?.name || "Rider";
 
-    setZones((current) =>
-      editingId
-        ? current.map((zone) => zone.id === editingId ? savedZone : zone)
-        : [savedZone, ...current]
-    );
-    setZoneForm(EMPTY_ZONE);
-    setEditingId("");
-    setNotice("Preview only: zone details are not saved to the server.");
+      setRiders((current) =>
+        current.map((rider) =>
+          rider.id === selectedRiderId
+            ? { ...rider, zone: assignedHub }
+            : rider
+        )
+      );
+      setCoverageByRider((current) => ({
+        ...current,
+        [selectedRiderId]: assignedAreas,
+      }));
+      setNotice(`${riderName} is assigned to the ${getRiderHubLabel(assignedHub)} hub.`);
+    } catch (error) {
+      setAssignmentError(
+        error instanceof Error ? error.message : "Could not assign this delivery hub."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const editZone = (zone) => {
-    setEditingId(zone.id);
-    setZoneForm({
-      name: zone.name,
-      code: zone.code,
-      description: zone.description,
-      state: zone.state,
-      city: zone.city,
-      coveredAreas: zone.coveredAreas.join(", "),
-    });
-    setError("");
+  const setRiderForReassignment = (rider) => {
+    setSelectedRiderId(rider.id);
+    setSelectedHub(getRiderHub(rider.zone));
+    setAssignmentError("");
     setNotice("");
   };
-
-  const toggleZoneStatus = (zoneId) => {
-    setZones((current) =>
-      current.map((zone) =>
-        zone.id === zoneId
-          ? { ...zone, status: zone.status === "active" ? "inactive" : "active" }
-          : zone
-      )
-    );
-  };
-
-  const previewAssignment = (event) => {
-    event.preventDefault();
-    if (!assignmentZone || !riderEmail.trim()) return;
-
-    const zone = zones.find((item) => item.id === assignmentZone);
-    setAssignments((current) => [
-      {
-        id: String(Date.now()),
-        riderEmail: riderEmail.trim().toLowerCase(),
-        zoneName: zone?.name || "Selected zone",
-        assignedAt: new Date().toLocaleString(),
-      },
-      ...current,
-    ]);
-    setRiderEmail("");
-    setAssignmentZone("");
-    setNotice("Preview only: the zone assignment was not saved to the server.");
-  };
-
-  const removePreviewAssignment = (assignmentId) => {
-    setAssignments((current) =>
-      current.filter((assignment) => assignment.id !== assignmentId)
-    );
-  };
-
-  const activeCount = zones.filter((zone) => zone.status === "active").length;
 
   return (
     <main className="admin-content">
@@ -156,273 +185,238 @@ export default function DeliveryZonesPage() {
           <p className="admin-eyebrow">OPERATIONS</p>
           <h1>Delivery zones</h1>
           <p className="admin-heading-description">
-            Define service areas and preview rider assignments.
+            Assign a supported delivery hub to a rider and review its coverage.
           </p>
         </div>
       </section>
 
-      <p className="zones-preview-notice" role="note">
-        Frontend preview only. Zones, assignments, and status changes remain in
-        this page’s memory and are lost on refresh; no API or database is
-        connected.
-      </p>
-
       {notice && <p className="admin-user-notice" role="status">{notice}</p>}
-      {error && <p className="admin-booking-error" role="alert">{error}</p>}
+      {loadingError && (
+        <div>
+          <p className="admin-booking-error" role="alert">{loadingError}</p>
+          <button className="zones-secondary-button" onClick={loadRiders} type="button">
+            Try again
+          </button>
+        </div>
+      )}
 
-      <section className="zones-overview" aria-label="Zone overview">
+      <section className="zones-overview zones-overview-compact" aria-label="Zone overview">
         <article>
           <FaMapMarkerAlt aria-hidden="true" />
-          <span>Total zones</span>
-          <strong>{zones.length}</strong>
-        </article>
-        <article>
-          <FaMapMarkerAlt aria-hidden="true" />
-          <span>Active zones</span>
-          <strong>{activeCount}</strong>
+          <span>Supported hubs</span>
+          <strong>{RIDER_HUBS.length}</strong>
         </article>
         <article>
           <FaUsers aria-hidden="true" />
-          <span>Rider assignments</span>
-          <strong>{assignments.length}</strong>
+          <span>Assigned riders</span>
+          <strong>{assignedRiders.length}</strong>
         </article>
         <article>
           <FaShippingFast aria-hidden="true" />
-          <span>Associated deliveries</span>
-          <strong>—</strong>
+          <span>Riders without a hub</span>
+          <strong>{riders.length - assignedRiders.length}</strong>
         </article>
       </section>
 
       <section className="zones-management-grid">
-        <section className="zones-panel" aria-labelledby="zone-form-title">
-          <div className="zones-panel-heading">
-            <div>
-              <p className="admin-eyebrow">{editingId ? "EDIT ZONE" : "ZONE SETUP"}</p>
-              <h2 id="zone-form-title">{editingId ? "Update zone" : "Create a zone"}</h2>
-            </div>
-            <FaMapMarkerAlt aria-hidden="true" />
-          </div>
-          <form className="zones-form" onSubmit={saveZone}>
-            <label>
-              Zone name
-              <input
-                maxLength={100}
-                name="name"
-                onChange={updateZoneForm}
-                required
-                value={zoneForm.name}
-              />
-            </label>
-            <label>
-              Zone code
-              <input
-                maxLength={24}
-                name="code"
-                onChange={updateZoneForm}
-                required
-                value={zoneForm.code}
-              />
-            </label>
-            <label>
-              State
-              <input
-                maxLength={80}
-                name="state"
-                onChange={updateZoneForm}
-                required
-                value={zoneForm.state}
-              />
-            </label>
-            <label>
-              City
-              <input
-                maxLength={80}
-                name="city"
-                onChange={updateZoneForm}
-                required
-                value={zoneForm.city}
-              />
-            </label>
-            <label className="zones-field-wide">
-              Covered areas
-              <input
-                maxLength={500}
-                name="coveredAreas"
-                onChange={updateZoneForm}
-                placeholder="Comma-separated city areas or districts"
-                required
-                value={zoneForm.coveredAreas}
-              />
-              <small>Delivery matching will use admin-managed area tags.</small>
-            </label>
-            <label className="zones-field-wide">
-              Description
-              <textarea
-                maxLength={500}
-                name="description"
-                onChange={updateZoneForm}
-                rows={3}
-                value={zoneForm.description}
-              />
-            </label>
-            <div className="zones-form-actions zones-field-wide">
-              {editingId && (
-                <button
-                  className="zones-secondary-button"
-                  onClick={() => {
-                    setEditingId("");
-                    setZoneForm(EMPTY_ZONE);
-                  }}
-                  type="button"
-                >
-                  Cancel edit
-                </button>
-              )}
-              <button className="admin-action-button" type="submit">
-                <FaPlus aria-hidden="true" />
-                {editingId ? "Preview update" : "Preview zone"}
-              </button>
-            </div>
-          </form>
-        </section>
-
         <section className="zones-panel" aria-labelledby="zone-assignment-title">
           <div className="zones-panel-heading">
             <div>
               <p className="admin-eyebrow">RIDER MANAGEMENT</p>
-              <h2 id="zone-assignment-title">Rider zone assignments</h2>
+              <h2 id="zone-assignment-title">Assign a delivery hub</h2>
             </div>
             <FaUsers aria-hidden="true" />
           </div>
-          <form className="zones-form zones-assignment-form" onSubmit={previewAssignment}>
+          <form className="zones-form zones-assignment-form" onSubmit={assignHub}>
             <label>
-              Rider email
-              <input
-                autoComplete="email"
-                onChange={(event) => setRiderEmail(event.target.value)}
-                placeholder="rider@example.com"
-                required
-                type="email"
-                value={riderEmail}
-              />
-            </label>
-            <label>
-              Delivery zone
+              Rider
               <select
-                onChange={(event) => setAssignmentZone(event.target.value)}
+                disabled={loading || riders.length === 0}
+                onChange={(event) => {
+                  const riderId = event.target.value;
+                  const rider = riders.find((item) => item.id === riderId);
+                  setSelectedRiderId(riderId);
+                  setSelectedHub(getRiderHub(rider?.zone));
+                  setAssignmentError("");
+                  setNotice("");
+                }}
                 required
-                value={assignmentZone}
+                value={selectedRiderId}
               >
-                <option value="">Select a zone</option>
-                {zones
-                  .filter((zone) => zone.status === "active")
-                  .map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.name} · {zone.code}
-                    </option>
-                  ))}
+                <option value="">Select a rider</option>
+                {riders.map((rider) => (
+                  <option key={rider.id} value={rider.id}>
+                    {rider.name} · {rider.email}
+                  </option>
+                ))}
               </select>
             </label>
+            <label>
+              Delivery hub
+              <select
+                disabled={loading || riders.length === 0}
+                onChange={(event) => setSelectedHub(event.target.value)}
+                required
+                value={selectedHub}
+              >
+                <option value="">Select a hub</option>
+                {RIDER_HUBS.map((hub) => (
+                  <option key={hub.id} value={hub.id}>{hub.label}</option>
+                ))}
+              </select>
+            </label>
+            {selectedRider && (
+              <p className="zones-current-assignment zones-field-wide">
+                Current hub: <strong>{getRiderHubLabel(selectedRider.zone)}</strong>
+              </p>
+            )}
+            {assignmentError && (
+              <p className="admin-booking-error zones-field-wide" role="alert">
+                {assignmentError}
+              </p>
+            )}
             <button
               className="admin-action-button zones-field-wide"
-              disabled={!zones.some((zone) => zone.status === "active")}
+              disabled={
+                loading ||
+                saving ||
+                !selectedRiderId ||
+                !selectedHub ||
+                getRiderHub(selectedRider?.zone) === selectedHub
+              }
               type="submit"
             >
-              Preview assignment
+              {saving
+                ? "Saving assignment…"
+                : selectedRider && getRiderHub(selectedRider.zone) === selectedHub
+                  ? "Already assigned"
+                  : selectedRider && getRiderHub(selectedRider.zone)
+                    ? "Reassign hub"
+                    : "Assign hub"}
             </button>
           </form>
           <p className="zones-help-text">
-            Only active zones can be selected. Rider identity, eligibility,
-            history, and admin audit data will come from the API.
+            The backend assigns one hub per rider and automatically returns its
+            covered areas. Individual city selection and multiple hubs are not
+            supported by the current API.
           </p>
-          {assignments.length > 0 ? (
-            <div className="zones-preview-assignments">
-              {assignments.map((assignment) => (
-                <article key={assignment.id}>
-                  <div>
-                    <strong>{assignment.riderEmail}</strong>
-                    <span>{assignment.zoneName} · {assignment.assignedAt}</span>
-                  </div>
-                  <button
-                    aria-label={`Remove preview assignment for ${assignment.riderEmail}`}
-                    onClick={() => removePreviewAssignment(assignment.id)}
-                    type="button"
-                  >
-                    Remove
-                  </button>
-                </article>
-              ))}
+          {selectedRider && coverageByRider[selectedRider.id]?.length > 0 && (
+            <div className="zones-coverage-result" role="status">
+              <strong>Areas covered for this hub</strong>
+              <ul className="zones-area-list">
+                {coverageByRider[selectedRider.id].map((area) => (
+                  <li key={area}>{area}</li>
+                ))}
+              </ul>
             </div>
-          ) : (
-            <p className="zones-empty-small">
-              No rider assignments are loaded. Preview entries are not persisted.
-            </p>
           )}
+          {!loading && !loadingError && riders.length === 0 && (
+            <p className="zones-empty-small">No rider accounts are available to assign.</p>
+          )}
+        </section>
+
+        <section className="zones-panel" aria-labelledby="supported-hubs-title">
+          <div className="zones-panel-heading">
+            <div>
+              <p className="admin-eyebrow">BACKEND SUPPORTED</p>
+              <h2 id="supported-hubs-title">Available hubs</h2>
+            </div>
+            <FaMapMarkerAlt aria-hidden="true" />
+          </div>
+          <div className="zones-hub-list">
+            {RIDER_HUBS.map((hub) => {
+              const riderCount = riders.filter(
+                (rider) => getRiderHub(rider.zone) === hub.id
+              ).length;
+              return (
+                <article className="zones-hub-card" key={hub.id}>
+                  <span className="zones-list-icon">
+                    <FaMapMarkerAlt aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>{hub.label}</strong>
+                    <span>{riderCount} {riderCount === 1 ? "rider" : "riders"} assigned</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <p className="zones-help-text">
+            Hub coverage is managed by the backend and appears after a rider is assigned.
+          </p>
         </section>
       </section>
 
       <section className="zones-panel zones-list-panel" aria-labelledby="zones-list-title">
         <div className="zones-panel-heading zones-list-heading">
           <div>
-            <p className="admin-eyebrow">ZONE DIRECTORY</p>
-            <h2 id="zones-list-title">All delivery zones</h2>
+            <p className="admin-eyebrow">CURRENT ASSIGNMENTS</p>
+            <h2 id="zones-list-title">Riders by hub</h2>
           </div>
           <div className="zones-list-controls">
             <label className="zones-search">
               <FaSearch aria-hidden="true" />
-              <span className="rider-portal-sr-only">Search zones</span>
+              <span className="rider-portal-sr-only">Search riders</span>
               <input
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search zones"
+                placeholder="Search rider"
                 value={query}
               />
             </label>
             <select
-              aria-label="Filter zones by status"
-              onChange={(event) => setFilter(event.target.value)}
-              value={filter}
+              aria-label="Filter riders by hub"
+              onChange={(event) => setHubFilter(event.target.value)}
+              value={hubFilter}
             >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="all">All hubs</option>
+              {RIDER_HUBS.map((hub) => (
+                <option key={hub.id} value={hub.id}>{hub.label}</option>
+              ))}
             </select>
           </div>
         </div>
-        {visibleZones.length ? (
+        {loading && <p className="admin-booking-empty">Loading rider assignments…</p>}
+        {!loading && !loadingError && visibleRiders.length > 0 && (
           <div className="zones-list">
-            {visibleZones.map((zone) => (
-              <article className="zones-list-item" key={zone.id}>
-                <div className="zones-list-identity">
-                  <span className="zones-list-icon"><FaMapMarkerAlt aria-hidden="true" /></span>
-                  <div>
-                    <strong>{zone.name}</strong>
-                    <span>{zone.code} · {zone.city}, {zone.state}</span>
-                    <small>{zone.coveredAreas.join(", ")}</small>
+            {visibleRiders.map((rider) => {
+              const areas = coverageByRider[rider.id] || [];
+              return (
+                <article className="zones-list-item" key={rider.id}>
+                  <div className="zones-list-identity">
+                    <span className="zones-list-icon">
+                      <FaUsers aria-hidden="true" />
+                    </span>
+                    <div>
+                      <strong>{rider.name}</strong>
+                      <span>{rider.email}</span>
+                      {areas.length > 0 && <small>{areas.join(", ")}</small>}
+                    </div>
                   </div>
-                </div>
-                <span className={`zones-status zones-status-${zone.status}`}>
-                  {zone.status}
-                </span>
-                <span className="zones-record-count">Riders: — · Deliveries: —</span>
-                <div className="zones-item-actions">
-                  <button onClick={() => editZone(zone)} type="button">
-                    <FaEdit aria-hidden="true" /> Edit
-                  </button>
-                  <button
-                    onClick={() => toggleZoneStatus(zone.id)}
-                    type="button"
-                  >
-                    {zone.status === "active" ? "Deactivate" : "Activate"}
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <span className="zones-status">{getRiderHubLabel(rider.zone)}</span>
+                  <span className="zones-record-count">
+                    {areas.length > 0
+                      ? `${areas.length} covered areas`
+                      : "Hub coverage managed by backend"}
+                  </span>
+                  <div className="zones-item-actions">
+                    <button
+                      disabled={saving}
+                      onClick={() => setRiderForReassignment(rider)}
+                      type="button"
+                    >
+                      Reassign
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-        ) : (
+        )}
+        {!loading && !loadingError && visibleRiders.length === 0 && (
           <p className="zones-empty">
-            {zones.length
-              ? "No zones match your search and status filter."
-              : "No zones loaded. Use the form above to preview a zone; it will not be saved."}
+            {assignedRiders.length === 0
+              ? "No riders have a hub assignment yet."
+              : "No assigned riders match your search and hub filter."}
           </p>
         )}
       </section>
