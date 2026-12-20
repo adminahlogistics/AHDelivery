@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FaBell,
@@ -31,24 +31,71 @@ const navigation = [
   { id: "support", label: "Support & incidents", icon: FaLifeRing },
 ];
 
-const deliveryFilters = [
-  "All",
-  "New assignments",
-  "Accepted",
-  "In progress",
-  "Completed",
-  "Cancelled",
-  "Failed",
-];
+const sectionTitles = Object.fromEntries(
+  navigation.map(({ id, label }) => [id, label])
+);
 
-const placeholderMetrics = [
-  "Today's assigned",
-  "Completed today",
-  "Pending deliveries",
-  "Active deliveries",
-  "Today's earnings",
-  "Total earnings",
-];
+async function apiRequest(url, options) {
+  const response = await fetch(url, options);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.success !== true) {
+    throw new Error(result?.message || "The request could not be completed.");
+  }
+  return result;
+}
+
+function useApiResource(endpoint) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    apiRequest(endpoint, { cache: "no-store" })
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load this information."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [endpoint, revision]);
+
+  return { data, loading, error, reload };
+}
+
+function listFrom(data, keys) {
+  for (const key of keys) {
+    if (Array.isArray(data?.[key])) return data[key];
+  }
+  return [];
+}
+
+function displayValue(value) {
+  if (value === null || value === undefined || value === "") return "Not available";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") {
+    if (typeof value.amount === "number") return value.amount.toLocaleString();
+    return value.name || value.label || value.status || "Not available";
+  }
+  return String(value);
+}
 
 function EmptyState({ children, title = "No records to show yet" }) {
   return (
@@ -62,154 +109,364 @@ function EmptyState({ children, title = "No records to show yet" }) {
   );
 }
 
+function ResourceFeedback({ loading, error, onRetry }) {
+  if (loading) {
+    return <p className="admin-booking-empty">Loading…</p>;
+  }
+  if (error) {
+    return (
+      <div>
+        <p className="admin-booking-error" role="alert">{error}</p>
+        {onRetry && (
+          <button className="rider-portal-text-button" onClick={onRetry} type="button">
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+  return null;
+}
+
 function DashboardView({ user, setActiveSection, online, setOnline }) {
+  const resource = useApiResource("/api/rider/dashboard");
+  const [savingAvailability, setSavingAvailability] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const dashboard = resource.data?.dashboard || resource.data || {};
+  const metrics = [
+    ["Today's assigned", dashboard.todayAssigned ?? dashboard.assignedToday],
+    ["Completed today", dashboard.completedToday],
+    ["Pending deliveries", dashboard.pendingDeliveries],
+    ["Active deliveries", dashboard.activeDeliveries],
+    ["Today's earnings", dashboard.todayEarnings],
+    ["Total earnings", dashboard.totalEarnings],
+  ];
+
+  const toggleAvailability = async () => {
+    setSavingAvailability(true);
+    setActionError("");
+    try {
+      const next = !online;
+      const result = await apiRequest("/api/rider/availability", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAvailable: next }),
+      });
+      setOnline(Boolean(result.isAvailable ?? result.available ?? next));
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not update availability."
+      );
+    } finally {
+      setSavingAvailability(false);
+    }
+  };
+
+  const activities = listFrom(dashboard, ["recentActivity", "activities"]);
+  const zone = dashboard.zone || dashboard.assignedZone;
+  const activeDelivery = dashboard.activeDelivery || dashboard.currentDelivery;
+
   return (
     <>
       <section className="rider-portal-welcome">
         <div>
           <p className="admin-eyebrow">YOUR RIDER WORKSPACE</p>
           <h2>Welcome, {user.name}</h2>
-          <p>
-            Your assigned deliveries, route information, and rider activity will
-            appear here.
-          </p>
+          <p>Your assignments, route information, and rider activity.</p>
         </div>
         <button
           aria-pressed={online}
           className={`rider-availability-toggle${online ? " is-online" : ""}`}
-          onClick={() => setOnline((current) => !current)}
+          disabled={savingAvailability || resource.loading}
+          onClick={toggleAvailability}
           type="button"
         >
           <span className="rider-status-dot" />
-          Preview: {online ? "Online" : "Offline"}
+          {savingAvailability ? "Updating…" : online ? "Online" : "Offline"}
         </button>
       </section>
 
-      <section className="rider-portal-metrics" aria-label="Delivery statistics">
-        {placeholderMetrics.map((label) => (
-          <article className="rider-portal-metric" key={label}>
-            <span>{label}</span>
-            <strong aria-label={`${label} unavailable`}>—</strong>
-            <small>Waiting for live data</small>
-          </article>
-        ))}
-      </section>
+      {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
+      <ResourceFeedback
+        error={resource.error}
+        loading={resource.loading}
+        onRetry={resource.reload}
+      />
+      {!resource.loading && !resource.error && (
+        <>
+          <section className="rider-portal-metrics" aria-label="Delivery statistics">
+            {metrics.map(([label, value]) => (
+              <article className="rider-portal-metric" key={label}>
+                <span>{label}</span>
+                <strong>{displayValue(value)}</strong>
+                <small>Live account data</small>
+              </article>
+            ))}
+          </section>
 
-      <div className="rider-portal-dashboard-grid">
-        <section className="rider-portal-card rider-portal-zone-summary">
-          <div className="rider-portal-card-heading">
-            <div>
-              <p className="admin-eyebrow">DELIVERY AREA</p>
-              <h2>My assigned zone</h2>
+          <div className="rider-portal-dashboard-grid">
+            <section className="rider-portal-card rider-portal-zone-summary">
+              <div className="rider-portal-card-heading">
+                <div>
+                  <p className="admin-eyebrow">DELIVERY AREA</p>
+                  <h2>My assigned zone</h2>
+                </div>
+                <FaMapMarkerAlt aria-hidden="true" />
+              </div>
+              {zone ? (
+                <div className="rider-zone-unassigned">
+                  <strong>{displayValue(zone.name || zone)}</strong>
+                  <p>{displayValue(zone.address || zone.description || zone.code)}</p>
+                </div>
+              ) : (
+                <EmptyState title="No zone assigned">
+                  An admin-managed delivery zone will appear here once assigned.
+                </EmptyState>
+              )}
+              <button
+                className="rider-portal-text-button"
+                onClick={() => setActiveSection("zone")}
+                type="button"
+              >
+                View zone details <span aria-hidden="true">→</span>
+              </button>
+            </section>
+
+            <section className="rider-portal-card">
+              <div className="rider-portal-card-heading">
+                <div>
+                  <p className="admin-eyebrow">CURRENT TASK</p>
+                  <h2>Active delivery</h2>
+                </div>
+                <FaRoute aria-hidden="true" />
+              </div>
+              {activeDelivery ? (
+                <p>
+                  {displayValue(activeDelivery.reference || activeDelivery.id)}
+                  {" · "}
+                  {displayValue(activeDelivery.status)}
+                </p>
+              ) : (
+                <EmptyState title="No active delivery">
+                  Accepted deliveries will appear here.
+                </EmptyState>
+              )}
+              <button
+                className="rider-portal-text-button"
+                onClick={() => setActiveSection("active")}
+                type="button"
+              >
+                View active delivery <span aria-hidden="true">→</span>
+              </button>
+            </section>
+          </div>
+
+          <section className="rider-portal-card rider-portal-recent">
+            <div className="rider-portal-card-heading">
+              <div>
+                <p className="admin-eyebrow">LATEST UPDATES</p>
+                <h2>Recent activity</h2>
+              </div>
+              <FaCheckCircle aria-hidden="true" />
             </div>
-            <FaMapMarkerAlt aria-hidden="true" />
-          </div>
-          <div className="rider-zone-unassigned">
-            <strong>No zone assigned</strong>
-            <p>
-              An admin-managed delivery zone will appear here once one is
-              assigned to your rider profile.
-            </p>
-          </div>
-          <button
-            className="rider-portal-text-button"
-            onClick={() => setActiveSection("zone")}
-            type="button"
-          >
-            View zone details <span aria-hidden="true">→</span>
-          </button>
-        </section>
-
-        <section className="rider-portal-card">
-          <div className="rider-portal-card-heading">
-            <div>
-              <p className="admin-eyebrow">CURRENT TASK</p>
-              <h2>Active delivery</h2>
-            </div>
-            <FaRoute aria-hidden="true" />
-          </div>
-          <EmptyState title="No active delivery">
-            When a delivery is assigned and accepted, its pickup and drop-off
-            steps will appear here.
-          </EmptyState>
-          <button
-            className="rider-portal-text-button"
-            onClick={() => setActiveSection("deliveries")}
-            type="button"
-          >
-            View my deliveries <span aria-hidden="true">→</span>
-          </button>
-        </section>
-      </div>
-
-      <section className="rider-portal-card rider-portal-recent">
-        <div className="rider-portal-card-heading">
-          <div>
-            <p className="admin-eyebrow">LATEST UPDATES</p>
-            <h2>Recent activity</h2>
-          </div>
-          <FaCheckCircle aria-hidden="true" />
-        </div>
-        <EmptyState>
-          Delivery and account activity will be shown here after the rider APIs
-          are connected.
-        </EmptyState>
-      </section>
+            {activities.length ? (
+              <ul className="rider-delivery-list">
+                {activities.slice(0, 5).map((activity, index) => (
+                  <li key={activity.id || activity._id || index}>
+                    <strong>{displayValue(activity.title || activity.type || activity.message)}</strong>
+                    <span>{displayValue(activity.at || activity.createdAt || activity.status)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState>New delivery and account activity will appear here.</EmptyState>
+            )}
+          </section>
+        </>
+      )}
     </>
   );
 }
 
-function DeliveriesView() {
+function DeliveriesView({ activeOnly = false }) {
+  const resource = useApiResource("/api/rider/delivery-bookings");
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
+  const [distances, setDistances] = useState({});
+  const [savingReference, setSavingReference] = useState("");
+  const [actionError, setActionError] = useState("");
+  const bookings = listFrom(resource.data, ["bookings", "deliveries", "orders"]);
+  const filtered = bookings.filter((booking) => {
+    const status = String(booking.status || "").toLowerCase();
+    const reference = String(booking.reference || booking.id || "");
+    const matchesActive = !activeOnly || ["assigned", "accepted", "in_transit", "in_progress", "at_hub"].includes(status);
+    const matchesFilter =
+      filter === "All" ||
+      status.replaceAll("_", " ") === filter.toLowerCase();
+    const matchesQuery =
+      !query.trim() ||
+      reference.toLowerCase().includes(query.trim().toLowerCase());
+    return matchesActive && matchesFilter && matchesQuery;
+  });
+
+  const updateDelivery = async (booking, action) => {
+    const reference = booking.reference || booking.id || booking._id;
+    setSavingReference(String(reference));
+    setActionError("");
+    try {
+      const body = { reference, action };
+      if (["arrive_hub", "complete"].includes(action)) {
+        body.distanceKm = Number(distances[reference]);
+      }
+      await apiRequest("/api/rider/delivery-bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      resource.reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not update this delivery."
+      );
+    } finally {
+      setSavingReference("");
+    }
+  };
+
+  const renderActions = (booking) => {
+    const status = String(booking.status || "").toLowerCase();
+    const reference = booking.reference || booking.id || booking._id;
+    const disabled = savingReference === String(reference);
+    const distance = distances[reference] ?? "";
+    const buttons = [];
+
+    if (["assigned", "pending"].includes(status)) {
+      buttons.push(["accept", "Accept assignment"]);
+    } else if (status === "accepted") {
+      buttons.push(["start", "Start delivery"]);
+    } else if (["in_transit", "in_progress"].includes(status)) {
+      if (booking.currentLeg === "to_hub") {
+        buttons.push(["arrive_hub", "Confirm arrival at hub"]);
+      } else if (
+        booking.payment?.responsibility === "recipient" &&
+        booking.payment?.status === "due_on_delivery"
+      ) {
+        buttons.push(["collect_payment", "Record cash payment"]);
+      } else {
+        buttons.push(["complete", "Complete delivery"]);
+      }
+    }
+
+    return (
+      <div className="rider-delivery-actions">
+        {buttons.some(([action]) => ["arrive_hub", "complete"].includes(action)) && (
+          <label>
+            Distance (km)
+            <input
+              min="0"
+              max="1000"
+              onChange={(event) =>
+                setDistances((current) => ({ ...current, [reference]: event.target.value }))
+              }
+              step="0.1"
+              type="number"
+              value={distance}
+            />
+          </label>
+        )}
+        {buttons.map(([action, label]) => (
+          <button
+            className="admin-action-button"
+            disabled={
+              disabled ||
+              (["arrive_hub", "complete"].includes(action) &&
+                (!Number.isFinite(Number(distance)) || distance === ""))
+            }
+            key={action}
+            onClick={() => updateDelivery(booking, action)}
+            type="button"
+          >
+            {disabled ? "Saving…" : label}
+          </button>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <section className="rider-portal-card">
       <div className="rider-portal-section-title">
         <div>
           <p className="admin-eyebrow">DELIVERY TASKS</p>
-          <h2>My deliveries</h2>
+          <h2>{activeOnly ? "Active delivery" : "My deliveries"}</h2>
           <p>Assignments and delivery history linked to your rider account.</p>
         </div>
-        <label className="rider-portal-search">
-          <span className="rider-portal-sr-only">Search deliveries</span>
-          <input
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search reference"
-            value={query}
-          />
-        </label>
+        {!activeOnly && (
+          <label className="rider-portal-search">
+            <span className="rider-portal-sr-only">Search deliveries</span>
+            <input
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search reference"
+              value={query}
+            />
+          </label>
+        )}
       </div>
-      <div className="rider-filter-tabs" role="group" aria-label="Filter deliveries">
-        {deliveryFilters.map((item) => (
-          <button
-            aria-pressed={filter === item}
-            className={filter === item ? "is-selected" : ""}
-            key={item}
-            onClick={() => setFilter(item)}
-            type="button"
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-      <div className="rider-table-heading" aria-hidden="true">
-        <span>Order</span>
-        <span>Route</span>
-        <span>Zone</span>
-        <span>Status</span>
-        <span>Action</span>
-      </div>
-      <EmptyState>
-        {query
-          ? `No delivery references match “${query}”.`
-          : `There are no ${filter === "All" ? "" : `${filter.toLowerCase()} `}deliveries to display. Live assignments will load when the protected delivery API is available.`}
-      </EmptyState>
+      {!activeOnly && (
+        <div className="rider-filter-tabs" role="group" aria-label="Filter deliveries">
+          {["All", "Assigned", "Accepted", "In transit", "Completed", "Cancelled"].map((item) => (
+            <button
+              aria-pressed={filter === item}
+              className={filter === item ? "is-selected" : ""}
+              key={item}
+              onClick={() => setFilter(item)}
+              type="button"
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      )}
+      {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
+      <ResourceFeedback
+        error={resource.error}
+        loading={resource.loading}
+        onRetry={resource.reload}
+      />
+      {!resource.loading && !resource.error && (
+        filtered.length ? (
+          <div className="rider-delivery-list">
+            {filtered.map((booking) => (
+              <article className="rider-delivery-item" key={booking.reference || booking.id || booking._id}>
+                <div>
+                  <strong>{displayValue(booking.reference || booking.id)}</strong>
+                  <span>{displayValue(booking.pickup?.address)} → {displayValue(booking.delivery?.address)}</span>
+                  <small>{displayValue(booking.status)} · {displayValue(booking.zone?.name || booking.zone)}</small>
+                </div>
+                {renderActions(booking)}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState>
+            {activeOnly
+              ? "There are no active deliveries assigned to your account."
+              : query
+                ? `No delivery references match "${query}".`
+                : "There are no deliveries to display."}
+          </EmptyState>
+        )
+      )}
     </section>
   );
 }
 
 function ZoneView() {
+  const resource = useApiResource("/api/rider/zone");
+  const zone = resource.data?.zone || resource.data?.data || resource.data;
+  const details = zone && typeof zone === "object"
+    ? Object.entries(zone).filter(([, value]) => typeof value !== "object")
+    : [];
   return (
     <section className="rider-portal-card">
       <div className="rider-portal-section-title">
@@ -220,75 +477,38 @@ function ZoneView() {
         </div>
         <FaCompass aria-hidden="true" />
       </div>
-      <div className="rider-zone-detail-grid">
-        {[
-          ["Zone name", "Not assigned"],
-          ["Zone code", "—"],
-          ["State", "—"],
-          ["City", "—"],
-          ["Covered areas", "—"],
-          ["Zone status", "Unavailable"],
-          ["Date assigned", "—"],
-          ["Assignment eligibility", "Unavailable"],
-        ].map(([label, value]) => (
-          <div className="rider-zone-detail" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {!resource.loading && !resource.error && (
+        details.length ? (
+          <div className="rider-zone-detail-grid">
+            {details.map(([label, value]) => (
+              <div className="rider-zone-detail" key={label}>
+                <span>{label.replaceAll("_", " ")}</span>
+                <strong>{displayValue(value)}</strong>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <p className="rider-portal-help-text">
-        No zone has been assigned to your account yet. Contact your operations
-        admin. Riders cannot change their own zone.
-      </p>
-    </section>
-  );
-}
-
-function ActiveDeliveryView() {
-  const steps = [
-    "Assigned",
-    "Accepted",
-    "Arrived at pickup",
-    "Package collected",
-    "In transit",
-    "Arrived at destination",
-    "Delivered",
-  ];
-
-  return (
-    <section className="rider-portal-card">
-      <div className="rider-portal-section-title">
-        <div>
-          <p className="admin-eyebrow">DELIVERY PROGRESS</p>
-          <h2>Active delivery</h2>
-          <p>Follow each step for your current delivery assignment.</p>
-        </div>
-        <FaRoute aria-hidden="true" />
-      </div>
-      <EmptyState title="No active delivery">
-        There is no active assignment linked to your account.
-      </EmptyState>
-      <ol className="rider-delivery-timeline">
-        {steps.map((step, index) => (
-          <li key={step}>
-            <span>{index + 1}</span>
-            <strong>{step}</strong>
-          </li>
-        ))}
-      </ol>
-      <p className="rider-portal-help-text">
-        Delivery status changes, navigation, customer contact, and proof of
-        delivery will be enabled when the protected delivery workflow is
-        connected.
-      </p>
+        ) : (
+          <EmptyState title="No zone assigned">
+            Contact your operations admin if you expected a zone assignment.
+          </EmptyState>
+        )
+      )}
     </section>
   );
 }
 
 function EarningsView() {
-  const [period, setPeriod] = useState("This month");
-  const periods = ["This week", "This month", "Lifetime"];
+  const [period, setPeriod] = useState("month");
+  const resource = useApiResource(`/api/rider/earnings?period=${encodeURIComponent(period)}`);
+  const data = resource.data?.earnings || resource.data?.data || resource.data || {};
+  const transactions = listFrom(data, ["transactions", "payments", "items"]);
+  const metrics = [
+    ["Total earnings", data.totalEarnings ?? data.total],
+    ["Pending", data.pendingAmount ?? data.pending],
+    ["Paid", data.paidAmount ?? data.paid],
+    ["Bonuses & deductions", data.adjustments ?? data.bonusesAndDeductions],
+  ];
 
   return (
     <section className="rider-portal-card">
@@ -296,128 +516,285 @@ function EarningsView() {
         <div>
           <p className="admin-eyebrow">PAYMENTS</p>
           <h2>Earnings & payments</h2>
-          <p>Rider earnings will be calculated from completed deliveries.</p>
+          <p>Rider earnings calculated from completed deliveries.</p>
         </div>
         <label className="rider-portal-select">
           <span className="rider-portal-sr-only">Earnings period</span>
           <select onChange={(event) => setPeriod(event.target.value)} value={period}>
-            {periods.map((item) => <option key={item}>{item}</option>)}
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="lifetime">Lifetime</option>
           </select>
         </label>
       </div>
-      <div className="rider-portal-metrics rider-portal-metrics-compact">
-        {["Total earnings", "Pending", "Paid", "Bonuses & deductions"].map((item) => (
-          <article className="rider-portal-metric" key={item}>
-            <span>{item}</span>
-            <strong>—</strong>
-            <small>{period} · live data unavailable</small>
-          </article>
-        ))}
-      </div>
-      <div className="rider-portal-subheading">
-        <h3>Transaction history</h3>
-        <span>Delivery date · order · commission · payment status</span>
-      </div>
-      <EmptyState>
-        Earnings and bank verification details are not available until the
-        payments API is connected.
-      </EmptyState>
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {!resource.loading && !resource.error && (
+        <>
+          <div className="rider-portal-metrics rider-portal-metrics-compact">
+            {metrics.map(([label, value]) => (
+              <article className="rider-portal-metric" key={label}>
+                <span>{label}</span>
+                <strong>{displayValue(value)}</strong>
+                <small>{period} · account data</small>
+              </article>
+            ))}
+          </div>
+          <div className="rider-portal-subheading">
+            <h3>Transaction history</h3>
+            <span>Delivery date · order · commission · payment status</span>
+          </div>
+          {transactions.length ? (
+            <ul className="rider-delivery-list">
+              {transactions.map((transaction, index) => (
+                <li key={transaction.id || transaction._id || index}>
+                  <strong>{displayValue(transaction.reference || transaction.description)}</strong>
+                  <span>{displayValue(transaction.amount)} · {displayValue(transaction.status)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState>No earnings transactions are available for this period.</EmptyState>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
-function ScheduleView({ online, setOnline, paused, setPaused }) {
+function ScheduleView({ online, setOnline }) {
+  const resource = useApiResource("/api/rider/schedule");
+  const [savingAvailability, setSavingAvailability] = useState(false);
+  const [attendanceAction, setAttendanceAction] = useState("");
+  const [actionError, setActionError] = useState("");
+  const schedule = resource.data?.schedule || resource.data?.data || resource.data || {};
+  const shifts = listFrom(schedule, ["shifts", "schedule", "items"]);
+  const attendance = schedule.attendance || {};
+
+  useEffect(() => {
+    const available = schedule.isAvailable ?? schedule.available;
+    if (typeof available === "boolean") setOnline(available);
+  }, [schedule.isAvailable, schedule.available, setOnline]);
+
+  const updateAvailability = async () => {
+    setSavingAvailability(true);
+    setActionError("");
+    try {
+      const next = !online;
+      const result = await apiRequest("/api/rider/availability", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAvailable: next }),
+      });
+      setOnline(Boolean(result.isAvailable ?? result.available ?? next));
+      resource.reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not update availability."
+      );
+    } finally {
+      setSavingAvailability(false);
+    }
+  };
+
+  const recordAttendance = async (action) => {
+    setAttendanceAction(action);
+    setActionError("");
+    try {
+      await apiRequest(`/api/rider/attendance/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      resource.reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not record attendance."
+      );
+    } finally {
+      setAttendanceAction("");
+    }
+  };
+
   return (
     <section className="rider-portal-card">
       <div className="rider-portal-section-title">
         <div>
           <p className="admin-eyebrow">AVAILABILITY</p>
           <h2>Work schedule</h2>
-          <p>Availability controls are a local preview and do not affect dispatch.</p>
+          <p>Manage dispatch availability and record attendance.</p>
         </div>
         <FaCalendarAlt aria-hidden="true" />
       </div>
-      <div className="rider-schedule-controls">
-        <div>
-          <strong>Availability</strong>
-          <span>{online ? "Preview status: online" : "Preview status: offline"}</span>
-        </div>
-        <button
-          aria-pressed={online}
-          className={`rider-availability-toggle${online ? " is-online" : ""}`}
-          onClick={() => setOnline((current) => !current)}
-          type="button"
-        >
-          {online ? "Go offline (preview)" : "Go online (preview)"}
-        </button>
-      </div>
-      <div className="rider-schedule-controls">
-        <div>
-          <strong>Pause new assignments</strong>
-          <span>Does not cancel accepted or active deliveries.</span>
-        </div>
-        <button
-          aria-pressed={paused}
-          className={`rider-availability-toggle${paused ? " is-paused" : ""}`}
-          onClick={() => setPaused((current) => !current)}
-          type="button"
-        >
-          {paused ? "Paused (preview)" : "Pause (preview)"}
-        </button>
-      </div>
-      <div className="rider-portal-subheading">
-        <h3>Shifts & attendance</h3>
-        <span>Assigned shifts will appear here.</span>
-      </div>
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
+      {!resource.loading && !resource.error && (
+        <>
+          <div className="rider-schedule-controls">
+            <div>
+              <strong>Availability</strong>
+              <span>{online ? "Online and available for assignments" : "Offline"}</span>
+            </div>
+            <button
+              aria-pressed={online}
+              className={`rider-availability-toggle${online ? " is-online" : ""}`}
+              disabled={savingAvailability}
+              onClick={updateAvailability}
+              type="button"
+            >
+              {savingAvailability ? "Updating…" : online ? "Go offline" : "Go online"}
+            </button>
+          </div>
+          <div className="rider-schedule-controls">
+            <div>
+              <strong>Attendance</strong>
+              <span>
+                {displayValue(attendance.checkedInAt || schedule.checkedInAt)}
+                {attendance.checkedOutAt || schedule.checkedOutAt
+                  ? ` · checked out ${displayValue(attendance.checkedOutAt || schedule.checkedOutAt)}`
+                  : ""}
+              </span>
+            </div>
+            <div className="rider-portal-form-actions">
+              <button
+                className="admin-action-button"
+                disabled={Boolean(attendanceAction)}
+                onClick={() => recordAttendance("check-in")}
+                type="button"
+              >
+                {attendanceAction === "check-in" ? "Recording…" : "Check in"}
+              </button>
+              <button
+                className="rider-wizard-secondary"
+                disabled={Boolean(attendanceAction)}
+                onClick={() => recordAttendance("check-out")}
+                type="button"
+              >
+                {attendanceAction === "check-out" ? "Recording…" : "Check out"}
+              </button>
+            </div>
+          </div>
+          <div className="rider-portal-subheading">
+            <h3>Shifts</h3>
+            <span>Assigned shifts from your rider schedule</span>
+          </div>
+          {shifts.length ? (
+            <ul className="rider-delivery-list">
+              {shifts.map((shift, index) => (
+                <li key={shift.id || shift._id || index}>
+                  <strong>{displayValue(shift.date || shift.day || "Shift")}</strong>
+                  <span>{displayValue(shift.startTime)} - {displayValue(shift.endTime)} · {displayValue(shift.status)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState>No shifts are currently assigned.</EmptyState>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
 function PerformanceView() {
-  const [period, setPeriod] = useState("Weekly");
+  const [period, setPeriod] = useState("weekly");
+  const resource = useApiResource(`/api/rider/performance?period=${encodeURIComponent(period)}`);
+  const data = resource.data?.performance || resource.data?.data || resource.data || {};
+  const metrics = [
+    ["Assigned deliveries", data.assignedDeliveries],
+    ["Accepted deliveries", data.acceptedDeliveries],
+    ["Completed deliveries", data.completedDeliveries],
+    ["Failed deliveries", data.failedDeliveries],
+    ["Acceptance rate", data.acceptanceRate],
+    ["On-time rate", data.onTimeRate],
+  ];
+
   return (
     <section className="rider-portal-card">
       <div className="rider-portal-section-title">
         <div>
           <p className="admin-eyebrow">SERVICE QUALITY</p>
           <h2>Performance</h2>
-          <p>Performance figures will be based on rider delivery records.</p>
+          <p>Performance figures are based on rider delivery records.</p>
         </div>
         <label className="rider-portal-select">
           <span className="rider-portal-sr-only">Performance period</span>
           <select onChange={(event) => setPeriod(event.target.value)} value={period}>
-            {["Daily", "Weekly", "Monthly"].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
           </select>
         </label>
       </div>
-      <div className="rider-portal-metrics rider-portal-metrics-compact">
-        {[
-          "Assigned deliveries",
-          "Accepted deliveries",
-          "Completed deliveries",
-          "Failed deliveries",
-          "Acceptance rate",
-          "On-time rate",
-        ].map((item) => (
-          <article className="rider-portal-metric" key={item}>
-            <span>{item}</span>
-            <strong>—</strong>
-            <small>{period} · live data unavailable</small>
-          </article>
-        ))}
-      </div>
-      <p className="rider-portal-help-text">
-        Average delivery time and customer ratings will be shown when those
-        records are available.
-      </p>
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {!resource.loading && !resource.error && (
+        <>
+          <div className="rider-portal-metrics rider-portal-metrics-compact">
+            {metrics.map(([label, value]) => (
+              <article className="rider-portal-metric" key={label}>
+                <span>{label}</span>
+                <strong>{displayValue(value)}</strong>
+                <small>{period} · account data</small>
+              </article>
+            ))}
+          </div>
+          <p className="rider-portal-help-text">
+            Average delivery time: {displayValue(data.averageDeliveryTime)} · Customer rating: {displayValue(data.averageRating)}
+          </p>
+        </>
+      )}
     </section>
   );
 }
 
 function NotificationsView() {
+  const resource = useApiResource("/api/rider/notifications");
   const [filter, setFilter] = useState("All");
+  const [savingId, setSavingId] = useState("");
+  const [actionError, setActionError] = useState("");
+  const notifications = listFrom(resource.data, ["notifications", "items", "data"]);
+  const filtered = notifications.filter((item) => {
+    const isRead = Boolean(item.readAt || item.isRead || item.read);
+    return filter === "All" || (filter === "Read" ? isRead : !isRead);
+  });
+
+  const markRead = async (id) => {
+    setSavingId(String(id));
+    setActionError("");
+    try {
+      await apiRequest(`/api/rider/notifications/${encodeURIComponent(id)}/read`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      resource.reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not mark notification as read."
+      );
+    } finally {
+      setSavingId("");
+    }
+  };
+
+  const markAllRead = async () => {
+    setSavingId("all");
+    setActionError("");
+    try {
+      await apiRequest("/api/rider/notifications/read-all", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      resource.reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not mark notifications as read."
+      );
+    } finally {
+      setSavingId("");
+    }
+  };
+
   return (
     <section className="rider-portal-card">
       <div className="rider-portal-section-title">
@@ -440,27 +817,92 @@ function NotificationsView() {
             {item}
           </button>
         ))}
+        <button
+          className="rider-portal-text-button"
+          disabled={savingId === "all" || !notifications.some((item) => !item.read && !item.isRead && !item.readAt)}
+          onClick={markAllRead}
+          type="button"
+        >
+          {savingId === "all" ? "Updating…" : "Mark all read"}
+        </button>
       </div>
-      <EmptyState>
-        {filter === "All"
-          ? "You have no notifications."
-          : `You have no ${filter.toLowerCase()} notifications.`}
-      </EmptyState>
+      {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {!resource.loading && !resource.error && (
+        filtered.length ? (
+          <ul className="rider-delivery-list">
+            {filtered.map((item, index) => {
+              const id = item.id || item._id;
+              const isRead = Boolean(item.readAt || item.isRead || item.read);
+              return (
+                <li key={id || index}>
+                  <div>
+                    <strong>{displayValue(item.title || item.type)}</strong>
+                    <span>{displayValue(item.message || item.body)}</span>
+                    <small>{displayValue(item.createdAt || item.at)} · {isRead ? "Read" : "Unread"}</small>
+                  </div>
+                  {!isRead && id && (
+                    <button
+                      className="rider-portal-text-button"
+                      disabled={savingId === String(id)}
+                      onClick={() => markRead(id)}
+                      type="button"
+                    >
+                      {savingId === String(id) ? "Updating…" : "Mark read"}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState>
+            {filter === "All" ? "You have no notifications." : `You have no ${filter.toLowerCase()} notifications.`}
+          </EmptyState>
+        )
+      )}
     </section>
   );
 }
 
 function SupportView() {
+  const resource = useApiResource("/api/rider/incidents");
   const [category, setCategory] = useState("Customer unavailable");
   const [reference, setReference] = useState("");
   const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const incidents = listFrom(resource.data, ["incidents", "reports", "items", "data"]);
 
-  const submitIncident = (event) => {
+  const submitIncident = async (event) => {
     event.preventDefault();
-    setNotice(
-      "Preview only: this incident was not submitted or saved. The incident API is not connected."
-    );
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest("/api/rider/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category,
+          reference: reference.trim() || undefined,
+          description: description.trim(),
+        }),
+      });
+      setReference("");
+      setDescription("");
+      setNotice("Your incident report was submitted.");
+      resource.reload();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Could not submit the incident report."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -473,13 +915,12 @@ function SupportView() {
         </div>
         <FaLifeRing aria-hidden="true" />
       </div>
+      {error && <p className="admin-booking-error" role="alert">{error}</p>}
+      {notice && <p className="rider-form-preview-message" role="status">{notice}</p>}
       <form className="rider-support-form" onSubmit={submitIncident}>
         <label>
           Incident category
-          <select
-            onChange={(event) => setCategory(event.target.value)}
-            value={category}
-          >
+          <select onChange={(event) => setCategory(event.target.value)} value={category}>
             {[
               "Customer unavailable",
               "Customer unreachable",
@@ -513,25 +954,40 @@ function SupportView() {
             value={description}
           />
         </label>
-        {notice && <p className="rider-form-preview-message" role="status">{notice}</p>}
         <div className="rider-support-wide rider-portal-form-actions">
-          <span>Submitting is disabled until the incident API is connected.</span>
-          <button disabled={!description.trim()} type="submit">Preview report</button>
+          <span>Reports are visible to your Admin team.</span>
+          <button disabled={!description.trim() || saving} type="submit">
+            {saving ? "Submitting…" : "Submit incident"}
+          </button>
         </div>
       </form>
+      <div className="rider-portal-subheading">
+        <h3>My incident reports</h3>
+      </div>
+      <ResourceFeedback error={resource.error} loading={resource.loading} onRetry={resource.reload} />
+      {!resource.loading && !resource.error && (
+        incidents.length ? (
+          <ul className="rider-delivery-list">
+            {incidents.map((incident, index) => (
+              <li key={incident.id || incident._id || index}>
+                <strong>{displayValue(incident.category || incident.title)}</strong>
+                <span>{displayValue(incident.description || incident.message)}</span>
+                <small>{displayValue(incident.status)} · {displayValue(incident.createdAt)}</small>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState>You have not submitted any incident reports.</EmptyState>
+        )
+      )}
     </section>
   );
 }
-
-const sectionTitles = Object.fromEntries(
-  navigation.map(({ id, label }) => [id, label])
-);
 
 export default function RiderDashboardContent({ user }) {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState("dashboard");
   const [online, setOnline] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [today, setToday] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -574,18 +1030,11 @@ export default function RiderDashboardContent({ user }) {
       case "zone":
         return <ZoneView />;
       case "active":
-        return <ActiveDeliveryView />;
+        return <DeliveriesView activeOnly />;
       case "earnings":
         return <EarningsView />;
       case "schedule":
-        return (
-          <ScheduleView
-            online={online}
-            paused={paused}
-            setOnline={setOnline}
-            setPaused={setPaused}
-          />
-        );
+        return <ScheduleView online={online} setOnline={setOnline} />;
       case "performance":
         return <PerformanceView />;
       case "notifications":
@@ -664,7 +1113,7 @@ export default function RiderDashboardContent({ user }) {
             <span>{today}</span>
             <span className={`rider-online-chip${online ? " is-online" : ""}`}>
               <span className="rider-status-dot" />
-              Preview {online ? "online" : "offline"}
+              {online ? "Online" : "Offline"}
             </span>
           </div>
         </header>

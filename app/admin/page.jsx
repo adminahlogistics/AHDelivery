@@ -55,7 +55,7 @@ export default function AdminDashboard() {
 
   const loadBookings = useCallback(async (active = () => true) => {
     try {
-      const response = await fetch("/api/delivery-bookings", {
+      const response = await fetch("/api/admin/delivery-bookings", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -86,15 +86,23 @@ export default function AdminDashboard() {
     setRidersLoading(true);
     setRidersError("");
     try {
-      const response = await fetch("/api/delivery-bookings/riders", {
+      const response = await fetch("/api/admin/riders", {
         cache: "no-store",
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Could not load rider accounts.");
       }
+      if (!Array.isArray(result.riders)) {
+        throw new Error("The rider list response was incomplete.");
+      }
       if (active()) {
-        setRiders(result.riders);
+        setRiders(
+          result.riders.map((rider) => ({
+            ...rider,
+            id: rider.id || rider._id,
+          }))
+        );
         setRidersError("");
       }
     } catch (error) {
@@ -239,23 +247,44 @@ export default function AdminDashboard() {
     setIsUpdating(true);
     setActionError("");
     try {
-      const response = await fetch("/api/delivery-bookings", {
-        method: "PATCH",
+      const deliveryId =
+        selectedBooking.id || selectedBooking._id || selectedBooking.reference;
+      const isAssignment = action === "assign";
+      const isReassignment =
+        isAssignment &&
+        selectedBooking.rider?.userId &&
+        selectedBooking.rider.userId !== selectedRiderId;
+      const endpoint = isAssignment
+        ? `/api/admin/deliveries/${encodeURIComponent(deliveryId)}/${isReassignment ? "reassign" : "assign"}`
+        : "/api/admin/delivery-bookings";
+      const response = await fetch(endpoint, {
+        method: isAssignment ? "POST" : "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          reference: selectedBooking.reference,
-          action,
-          ...extra,
-        }),
+        body: JSON.stringify(
+          isAssignment
+            ? { riderId: selectedRiderId }
+            : {
+                reference: selectedBooking.reference,
+                action,
+                ...extra,
+              }
+        ),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Could not update this order.");
       }
 
-      const updatedBooking = { ...selectedBooking, ...result.booking };
+      const updatedBooking = result.booking
+        ? { ...selectedBooking, ...result.booking }
+        : null;
+      if (!updatedBooking) {
+        await loadBookings();
+        setSelectedBooking(null);
+        return;
+      }
       setDeliveryBookings((current) =>
         current.map((booking) =>
           booking.reference === updatedBooking.reference
@@ -264,7 +293,11 @@ export default function AdminDashboard() {
         )
       );
       setSelectedBooking(updatedBooking);
-      if (action === "assign") setSelectedRiderId(result.booking.rider.userId);
+      if (action === "assign") {
+        setSelectedRiderId(
+          result.booking.rider?.userId || result.booking.riderId || selectedRiderId
+        );
+      }
       if (action === "complete") setCompletedDistanceKm("");
     } catch (error) {
       setActionError(

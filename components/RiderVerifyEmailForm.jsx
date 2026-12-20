@@ -9,6 +9,8 @@ export default function RiderVerifyEmailForm({ initialEmail }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [notice, setNotice] = useState("");
   const [verified, setVerified] = useState(false);
 
   const verifyCode = async (event) => {
@@ -49,6 +51,32 @@ export default function RiderVerifyEmailForm({ initialEmail }) {
       setError("We couldn't reach the verification service. Please try again.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const resendCode = async () => {
+    setError("");
+    setNotice("");
+    setIsResending(true);
+    try {
+      const response = await fetch("/api/auth/rider/resend-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.message || "Could not resend your verification code.");
+      }
+      setNotice(result.message || "A new verification code has been sent.");
+    } catch (resendError) {
+      setError(
+        resendError instanceof Error
+          ? resendError.message
+          : "Could not resend your verification code."
+      );
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -101,6 +129,11 @@ export default function RiderVerifyEmailForm({ initialEmail }) {
                     {error}
                   </p>
                 )}
+                {notice && (
+                  <p className="register-message register-success" role="status">
+                    {notice}
+                  </p>
+                )}
                 <button
                   className="button register-submit"
                   disabled={isSubmitting}
@@ -111,6 +144,17 @@ export default function RiderVerifyEmailForm({ initialEmail }) {
                 </button>
               </form>
 
+              <p className="register-home-link">
+                Didn’t receive the code?{" "}
+                <button
+                  className="text-link-button"
+                  disabled={isResending}
+                  onClick={resendCode}
+                  type="button"
+                >
+                  {isResending ? "Sending…" : "Resend code"}
+                </button>
+              </p>
               <p className="register-home-link">
                 Need to start again? <Link href="/rider-signup">Return to rider signup</Link>
               </p>

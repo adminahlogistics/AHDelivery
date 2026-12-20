@@ -1264,6 +1264,21 @@
   white-space: nowrap;
 }
 
+.rider-list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+.rider-list-meta span {
+  width: auto;
+  overflow: visible;
+  color: var(--admin-muted);
+  font-size: 9px;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .rider-list-phone {
   text-decoration: none;
 }
@@ -1742,6 +1757,95 @@
 .admin-page-heading h1 {
   letter-spacing: -1.7px;
   line-height: 1.14;
+}
+
+.rider-list-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(125px, 155px));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.rider-list-toolbar .admin-search {
+  width: 100%;
+  min-height: 42px;
+}
+
+.rider-list-toolbar > label:not(.admin-search) {
+  display: grid;
+  gap: 6px;
+  color: var(--admin-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.rider-list-toolbar select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--admin-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.rider-list-toolbar select:focus-visible {
+  outline: 2px solid rgba(232, 61, 88, 0.22);
+  border-color: var(--admin-accent);
+}
+
+.rider-list-pagination,
+.rider-list-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rider-list-pagination {
+  justify-content: space-between;
+  margin-top: 16px;
+  color: var(--admin-muted);
+  font-size: 10px;
+}
+
+.rider-list-pagination > div > span {
+  white-space: nowrap;
+}
+
+.rider-list-pagination .admin-action-button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 10px;
+}
+
+.rider-list-pagination .admin-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 760px) {
+  .rider-list-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rider-list-toolbar .admin-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .rider-list-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rider-list-pagination > div {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 .admin-eyebrow,

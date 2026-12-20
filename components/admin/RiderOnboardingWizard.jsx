@@ -52,22 +52,26 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         }
         if (!active) return;
 
+        const profile = result.profile || result.rider || result.data;
+        if (!profile || typeof profile !== "object") {
+          throw new Error("The rider profile response was incomplete.");
+        }
         setForm({
-          name: result.profile.name,
-          email: result.profile.email,
-          phone: result.profile.phone,
-          address: result.profile.address,
+          name: profile.name || "",
+          email: profile.email || "",
+          phone: profile.phone || "",
+          address: profile.address || "",
           bvn: "",
           nin: "",
         });
-        setSavedProof(result.profile.proofOfAddress);
-        setSavedNinSlip(result.profile.ninSlip);
-        setProgress(result.profile.onboardingProgress);
+        setSavedProof(profile.proofOfAddress);
+        setSavedNinSlip(profile.ninSlip);
+        setProgress(profile.onboardingProgress || 0);
         setSavedIdentity({
-          hasBvn: result.profile.hasBvn,
-          bvnLastFour: result.profile.bvnLastFour,
-          hasNin: result.profile.hasNin,
-          ninLastFour: result.profile.ninLastFour,
+          hasBvn: profile.hasBvn,
+          bvnLastFour: profile.bvnLastFour,
+          hasNin: profile.hasNin,
+          ninLastFour: profile.ninLastFour,
         });
       } catch (loadError) {
         if (active) {
@@ -100,29 +104,21 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
     try {
       let response;
       if (step === 0 && !activeRiderId) {
-        response = await fetch("/api/admin/riders", {
-          method: "POST",
+        throw new Error(
+          "A rider account cannot be created here because the backend has no POST /api/admin/riders endpoint. Invite the rider first."
+        );
+      } else {
+        response = await fetch(`/api/admin/riders/${activeRiderId}`, {
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: form.name,
             email: form.email,
             phone: form.phone,
+            address: form.address,
+            bvn: form.bvn,
+            nin: form.nin,
           }),
-        });
-      } else {
-        const body = new FormData();
-        body.append("name", form.name);
-        body.append("email", form.email);
-        body.append("phone", form.phone);
-        body.append("address", form.address);
-        body.append("bvn", form.bvn);
-        body.append("nin", form.nin);
-        if (proofFile) body.append("proofOfAddress", proofFile);
-        if (ninSlipFile) body.append("ninSlip", ninSlipFile);
-
-        response = await fetch(`/api/admin/riders/${activeRiderId}`, {
-          method: "PATCH",
-          body,
         });
       }
 
@@ -131,11 +127,37 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         throw new Error(result.message || "Could not save rider details.");
       }
 
-      const savedRider = result.rider;
-      const savedRiderId = savedRider.id || activeRiderId;
+      const savedRider =
+        result.rider || result.profile || result.data || { id: activeRiderId };
+      const savedRiderId = savedRider.id || savedRider._id || activeRiderId;
+      const normalizedSavedRider = { ...savedRider, id: savedRiderId };
       setActiveRiderId(savedRiderId);
-      onSaved(savedRider);
-      setProgress(savedRider.onboardingProgress);
+      onSaved(normalizedSavedRider);
+      setProgress(
+        Number.isFinite(savedRider.onboardingProgress)
+          ? savedRider.onboardingProgress
+          : progress
+      );
+
+      const documentsToUpload = [
+        ["proof-of-address", proofFile],
+        ["nin-slip", ninSlipFile],
+      ].filter(([, file]) => file);
+      for (const [documentType, file] of documentsToUpload) {
+        const body = new FormData();
+        body.append("file", file);
+        const uploadResponse = await fetch(
+          `/api/admin/riders/${savedRiderId}/documents/${documentType}`,
+          { method: "PUT", body }
+        );
+        const uploadResult = await uploadResponse.json();
+        if (!uploadResponse.ok || uploadResult?.success !== true) {
+          throw new Error(
+            uploadResult?.message || `Could not upload ${documentType}.`
+          );
+        }
+      }
+
       setProofFile(null);
       setNinSlipFile(null);
       if (step === 2) {
@@ -150,13 +172,21 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         if (!profileResponse.ok || !profileResult.success) {
           throw new Error(profileResult.message || "Could not reload rider details.");
         }
-        setSavedProof(profileResult.profile.proofOfAddress);
-        setSavedNinSlip(profileResult.profile.ninSlip);
+        const savedProfile =
+          profileResult.profile || profileResult.rider || profileResult.data;
+        if (!savedProfile || typeof savedProfile !== "object") {
+          throw new Error("The rider profile response was incomplete.");
+        }
+        if (Number.isFinite(savedProfile.onboardingProgress)) {
+          setProgress(savedProfile.onboardingProgress);
+        }
+        setSavedProof(savedProfile.proofOfAddress);
+        setSavedNinSlip(savedProfile.ninSlip);
         setSavedIdentity({
-          hasBvn: profileResult.profile.hasBvn,
-          bvnLastFour: profileResult.profile.bvnLastFour,
-          hasNin: profileResult.profile.hasNin,
-          ninLastFour: profileResult.profile.ninLastFour,
+          hasBvn: savedProfile.hasBvn,
+          bvnLastFour: savedProfile.bvnLastFour,
+          hasNin: savedProfile.hasNin,
+          ninLastFour: savedProfile.ninLastFour,
         });
       }
       setStep((current) => current + direction);

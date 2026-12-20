@@ -1,11 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FaUserPlus } from "react-icons/fa";
+import { FaSearch, FaUserPlus } from "react-icons/fa";
 import RiderOnboardingWizard from "@/components/admin/RiderOnboardingWizard";
 
 export default function AdminRidersPage() {
   const [riders, setRiders] = useState([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [zone, setZone] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [counts, setCounts] = useState({ active: 0, inactive: 0 });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    pageSize: 20,
+    total: 0,
+    totalPages: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [loadingError, setLoadingError] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -17,30 +30,77 @@ export default function AdminRidersPage() {
   const [isInviting, setIsInviting] = useState(false);
   const [riderInvites, setRiderInvites] = useState([]);
 
-  const loadRiders = useCallback(async () => {
+  const loadRiders = useCallback(async (isActive = () => true) => {
     setLoading(true);
     setLoadingError("");
     try {
-      const response = await fetch("/api/delivery-bookings/riders", {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (query) params.set("q", query);
+      if (status) params.set("status", status);
+      if (zone) params.set("zone", zone);
+
+      const response = await fetch(`/api/admin/riders?${params.toString()}`, {
         cache: "no-store",
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Could not load rider accounts.");
       }
-      setRiders(result.riders);
+      if (!Array.isArray(result.riders)) {
+        throw new Error("The rider list response was incomplete.");
+      }
+      if (
+        !result.counts ||
+        !Number.isFinite(result.counts.active) ||
+        !Number.isFinite(result.counts.inactive) ||
+        !result.pagination ||
+        !Number.isFinite(result.pagination.page) ||
+        !Number.isFinite(result.pagination.pageSize) ||
+        !Number.isFinite(result.pagination.total) ||
+        !Number.isFinite(result.pagination.totalPages)
+      ) {
+        throw new Error("The rider counts or pagination response was incomplete.");
+      }
+      if (isActive()) {
+        setRiders(
+          result.riders.map((rider) => ({
+            ...rider,
+            id: rider.id || rider._id,
+            onboardingProgress: rider.onboardingProgress ?? 0,
+          }))
+        );
+        setCounts(result.counts);
+        setPagination(result.pagination);
+      }
     } catch (error) {
-      setLoadingError(
-        error instanceof Error ? error.message : "Could not load rider accounts."
-      );
+      if (isActive()) {
+        setLoadingError(
+          error instanceof Error ? error.message : "Could not load rider accounts."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (isActive()) setLoading(false);
     }
-  }, []);
+  }, [page, pageSize, query, status, zone]);
 
   useEffect(() => {
-    loadRiders();
+    let active = true;
+    loadRiders(() => active);
+    return () => {
+      active = false;
+    };
   }, [loadRiders]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQuery(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const updateSavedRider = (updatedRider) => {
     setRiders((current) => {
@@ -202,9 +262,64 @@ export default function AdminRidersPage() {
             <p>
               {loading
                 ? "Loading rider profiles…"
-                : `${riders.length} riders · ${riders.filter((rider) => rider.status === "active").length} active · ${riders.filter((rider) => rider.status === "inactive").length} inactive`}
+                : `${pagination.total} matching riders · ${counts.active} active · ${counts.inactive} inactive overall`}
             </p>
           </div>
+        </div>
+        <div className="rider-list-toolbar">
+          <label className="admin-search">
+            <FaSearch aria-hidden="true" />
+            <input
+              aria-label="Search riders by name, email or phone"
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search name, email or phone"
+              type="search"
+              value={searchInput}
+            />
+          </label>
+          <label>
+            <span>Status</span>
+            <select
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value);
+              }}
+              value={status}
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          <label>
+            <span>Zone</span>
+            <select
+              onChange={(event) => {
+                setPage(1);
+                setZone(event.target.value);
+              }}
+              value={zone}
+            >
+              <option value="">All zones</option>
+              <option value="yaba">Yaba</option>
+              <option value="oshodi">Oshodi</option>
+              <option value="island">Island</option>
+            </select>
+          </label>
+          <label>
+            <span>Per page</span>
+            <select
+              onChange={(event) => {
+                setPage(1);
+                setPageSize(Number(event.target.value));
+              }}
+              value={pageSize}
+            >
+              {[10, 20, 50, 100].map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </label>
         </div>
         {loadingError ? (
           <p className="admin-booking-error" role="alert">{loadingError}</p>
@@ -218,6 +333,24 @@ export default function AdminRidersPage() {
                 <div className="rider-list-details">
                   <strong>{rider.name}</strong>
                   <span>{rider.email}</span>
+                  <div className="rider-list-meta">
+                    <span>Zone: {rider.zone || "Not assigned"}</span>
+                    <span>
+                      Email: {rider.emailVerified === true
+                        ? "Verified"
+                        : rider.emailVerified === false
+                          ? "Pending"
+                          : "Unknown"}
+                    </span>
+                    <span>
+                      Availability: {typeof rider.availability?.online === "boolean"
+                        ? rider.availability.online ? "Online" : "Offline"
+                        : "Not reported"}
+                    </span>
+                    {rider.availability?.assignmentsPaused && (
+                      <span>Assignments paused</span>
+                    )}
+                  </div>
                   <div className="rider-progress">
                     <div className="rider-progress-label">
                       <span>Onboarding</span>
@@ -240,6 +373,7 @@ export default function AdminRidersPage() {
                 </span>
                 <span className="rider-invitation-status">
                   {rider.status === "active" ? "Active" : "Inactive"}
+                  {rider.hasAccount === false ? " · Invite pending" : ""}
                 </span>
                 <button
                   className="rider-list-action"
@@ -269,9 +403,7 @@ export default function AdminRidersPage() {
                       if (!response.ok || !result.success) {
                         throw new Error(result.message || "Could not update rider status.");
                       }
-                      setRiders((current) =>
-                        current.map((item) => item.id === rider.id ? result.rider : item)
-                      );
+                      await loadRiders();
                     } catch (error) {
                       setLoadingError(
                         error instanceof Error ? error.message : "Could not update rider status."
@@ -286,7 +418,40 @@ export default function AdminRidersPage() {
             ))}
           </div>
         ) : (
-          !loading && <p className="admin-booking-empty">No riders yet. Use “Invite a rider” to send your first onboarding invitation.</p>
+          !loading && <p className="admin-booking-empty">
+            {query || status || zone
+              ? "No riders match these search and filter settings."
+              : "No riders yet. Use “Invite a rider” to send your first onboarding invitation."}
+          </p>
+        )}
+        {!loading && !loadingError && pagination.total > 0 && (
+          <div className="rider-list-pagination">
+            <span>
+              Showing {(page - 1) * pageSize + 1}-
+              {Math.min(page * pageSize, pagination.total)} of {pagination.total}
+            </span>
+            <div>
+              <button
+                className="admin-action-button"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                type="button"
+              >
+                Previous
+              </button>
+              <span>Page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span>
+              <button
+                className="admin-action-button"
+                disabled={page >= pagination.totalPages}
+                onClick={() =>
+                  setPage((current) => Math.min(pagination.totalPages, current + 1))
+                }
+                type="button"
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
       </section>
 
