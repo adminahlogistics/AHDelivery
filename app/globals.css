@@ -6178,3 +6178,17 @@ body {
     width: 100%;
   }
 }
+
+.rider-delivery-item > div:first-child {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.rider-delivery-item small {
+  color: #58645c;
+}
+
+.rider-delivery-item a {
+  text-decoration: underline;
+}

@@ -68,10 +68,11 @@ not enabled, and the rider portal and its operational APIs remain disabled.
 Do not re-enable rider access until rider profiles are linked to users and
 server-side rider ownership checks are implemented.
 
-Demo checkout marks sender-paid deliveries in an order as paid in the local
-database. A rider's recipient payment link can also mark one pay-on-delivery
-delivery as paid in the local demo. Neither flow contacts a payment provider
-or charges money. Rider kilometers are manually entered per completed trip
+Checkout uses the backend's SeerBit integration, in every environment. The
+payment page requests a link from `/api/delivery-bookings/payment/link` and
+opens it; `/delivery-payment-complete` then confirms the payment through
+`/api/delivery-bookings/payment/verify`. The order must exist in the backend's
+database. Set `AH_BACKEND_URL` to use a different backend. Rider kilometers are manually entered per completed trip
 leg; they are not GPS-tracked or independently verified. Guest bookings are
 identified by an idempotency key
 and are not associated with a customer login. The customer list combines
@@ -92,8 +93,8 @@ demo private. Configure authentication and authorization before production.
 ## Production requirements
 
 The rider portal is currently disabled in all environments.
-Demo payment is also disabled outside development; configure a real payment
-gateway and verify provider callbacks before accepting payments.
+Configure SeerBit on the backend, including its webhook and the return URL
+`/delivery-payment-complete`.
 
 Set `MONGODB_URI` and `MONGODB_DB_NAME` using the hosting platform's
 secret/environment-variable manager. Set `MONGODB_DB_NAME` to the database

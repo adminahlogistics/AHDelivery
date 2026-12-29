@@ -9,25 +9,21 @@ import {
   FaTimes,
 } from "react-icons/fa";
 import Link from "next/link";
+import OrderPaymentSummary from "@/components/admin/OrderPaymentSummary";
 import { DELIVERY_HUBS, getDeliveryHubLabel } from "@/config/deliveryHubs";
+import {
+  DELIVERY_STATUSES as statusGroups,
+  getPayerLabel,
+  getPaymentStatusLabel,
+  getStatusLabel,
+  isAcceptedByRider,
+  normalizeStatus,
+} from "@/lib/deliveryStatus";
 
-const statusGroups = [
-  { key: "pending_payment", label: "Awaiting payment" },
-  { key: "pending", label: "Pending" },
-  { key: "assigned", label: "Assigned" },
-  { key: "in_transit", label: "In transit" },
-  { key: "at_hub", label: "At hub · Awaiting final delivery" },
-  { key: "completed", label: "Completed" },
-  { key: "cancelled", label: "Cancelled" },
-];
+// Matches the rider dashboard, so both sides see a change at the same pace.
+const REFRESH_INTERVAL_MS = 15000;
 
 const currency = process.env.NEXT_PUBLIC_CURRENCY || "₦";
-
-const normalizeStatus = (status) => {
-  if (status === "paid") return "pending";
-  if (status === "in_progress") return "in_transit";
-  return status;
-};
 
 const formatDate = (date) =>
   new Intl.DateTimeFormat("en", {
@@ -37,6 +33,7 @@ const formatDate = (date) =>
 
 export default function AdminDashboard() {
   const stopBookingPolling = useRef(false);
+  const updateCount = useRef(0);
   const [query, setQuery] = useState("");
   const [activeStatus, setActiveStatus] = useState("pending");
   const [deliveryBookings, setDeliveryBookings] = useState([]);
@@ -54,6 +51,7 @@ export default function AdminDashboard() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   const loadBookings = useCallback(async (active = () => true) => {
+    const updatesAtStart = updateCount.current;
     try {
       const response = await fetch("/api/admin/delivery-bookings", {
         cache: "no-store",
@@ -65,8 +63,17 @@ export default function AdminDashboard() {
         }
         throw new Error(result.message || "Could not load delivery requests.");
       }
-      if (active()) {
+      // Skip a list requested before an update; it would undo that update.
+      if (active() && updatesAtStart === updateCount.current) {
         setDeliveryBookings(result.bookings);
+        setSelectedBooking(
+          (current) =>
+            current &&
+            (result.bookings.find(
+              (booking) => booking.reference === current.reference
+            ) ||
+              current)
+        );
         setBookingsError("");
       }
     } catch (error) {
@@ -86,7 +93,7 @@ export default function AdminDashboard() {
     setRidersLoading(true);
     setRidersError("");
     try {
-      const response = await fetch("/api/admin/riders", {
+      const response = await fetch("/api/delivery-bookings/riders", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -128,7 +135,7 @@ export default function AdminDashboard() {
       ) {
         loadBookings(isActive);
       }
-    }, 60000);
+    }, REFRESH_INTERVAL_MS);
     return () => {
       active = false;
       clearInterval(refreshInterval);
@@ -223,12 +230,6 @@ export default function AdminDashboard() {
   }, [deliveryBookings, visibleBookings]);
 
   const activeRiders = riders.filter((rider) => rider.status === "active");
-  const routeNeedsSave =
-    selectedBooking &&
-    (deliveryType !== (selectedBooking.deliveryType || "direct") ||
-      (deliveryType === "hub" &&
-        hubLocation !== (selectedBooking.hubLocation || "")));
-
   const openBooking = (booking) => {
     setSelectedBooking(booking);
     setSelectedRiderId(
@@ -250,10 +251,9 @@ export default function AdminDashboard() {
       const deliveryId =
         selectedBooking.id || selectedBooking._id || selectedBooking.reference;
       const isAssignment = action === "assign";
-      const isReassignment =
-        isAssignment &&
-        selectedBooking.rider?.userId &&
-        selectedBooking.rider.userId !== selectedRiderId;
+      const isReassignment = isAssignment && selectedBooking.rider?.userId;
+      const setsRoute =
+        isAssignment && normalizeStatus(selectedBooking.status) === "pending";
       const endpoint = isAssignment
         ? `/api/admin/deliveries/${encodeURIComponent(deliveryId)}/${isReassignment ? "reassign" : "assign"}`
         : "/api/admin/delivery-bookings";
@@ -264,7 +264,11 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify(
           isAssignment
-            ? { riderId: selectedRiderId }
+            ? {
+                riderId: selectedRiderId,
+                ...(setsRoute ? { deliveryType } : {}),
+                ...(setsRoute && deliveryType === "hub" ? { hubLocation } : {}),
+              }
             : {
                 reference: selectedBooking.reference,
                 action,
@@ -274,8 +278,11 @@ export default function AdminDashboard() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
+        // The rider may have moved it on already, so show its latest state.
+        if (response.status === 409) loadBookings();
         throw new Error(result.message || "Could not update this order.");
       }
+      updateCount.current += 1;
 
       const updatedBooking = result.booking
         ? { ...selectedBooking, ...result.booking }
@@ -445,16 +452,6 @@ export default function AdminDashboard() {
                 <div className="admin-order-grid">
                   {group.visibleDeliveries.map((booking) => {
                     const paymentStatus = booking.payment?.status || "not_started";
-                    const paymentStatusLabel =
-                      paymentStatus === "paid"
-                        ? "Paid"
-                        : paymentStatus === "collected"
-                          ? "Collected by rider"
-                          : paymentStatus === "due_on_delivery"
-                            ? "Due on delivery"
-                            : paymentStatus === "pending"
-                              ? "Awaiting payment"
-                              : paymentStatus.replaceAll("_", " ");
                     return (
                       <button
                         className="admin-order-card admin-order-card-button"
@@ -465,9 +462,7 @@ export default function AdminDashboard() {
                       <span className="admin-order-card-top">
                         <span className={`order-status order-status-${normalizeStatus(booking.status)}`}>
                           <span />
-                          {statusGroups.find(
-                            (group) => group.key === normalizeStatus(booking.status)
-                          )?.label || booking.status}
+                          {getStatusLabel(booking.status)}
                         </span>
                         <span className="admin-order-date">
                           {formatDate(booking.createdAt)}
@@ -510,13 +505,16 @@ export default function AdminDashboard() {
                           ? ` · ${getDeliveryHubLabel(booking.hubLocation) || "Hub sorting"}`
                           : " · Direct delivery"}
                         {booking.rider?.name ? ` · Rider: ${booking.rider.name}` : ""}
+                        {booking.status === "assigned"
+                          ? isAcceptedByRider(booking)
+                            ? " (accepted)"
+                            : " (not accepted yet)"
+                          : ""}
                         <span
                           className={`admin-payment-status admin-payment-status-${paymentStatus}`}
                         >
-                          {booking.payment?.responsibility === "recipient"
-                            ? "Recipient"
-                            : "Sender"}{" "}
-                          · {paymentStatusLabel}
+                          {getPayerLabel(booking.payment?.responsibility)} ·{" "}
+                          {getPaymentStatusLabel(paymentStatus)}
                         </span>
                       </span>
                       </button>
@@ -569,10 +567,7 @@ export default function AdminDashboard() {
             <div className="admin-booking-dialog-content">
               <p>
                 <strong>Status:</strong>{" "}
-                {statusGroups.find(
-                  (group) =>
-                    group.key === normalizeStatus(selectedBooking.status)
-                )?.label || selectedBooking.status}
+                {getStatusLabel(selectedBooking.status)}
               </p>
               <p><strong>Booked:</strong> {formatDate(selectedBooking.createdAt)}</p>
               <div className="admin-booking-detail-grid">
@@ -643,21 +638,11 @@ export default function AdminDashboard() {
                   <p>
                     {currency}
                     {selectedBooking.quote?.amount?.toLocaleString()} ·{" "}
-                    {selectedBooking.payment?.responsibility === "recipient"
-                      ? "Recipient pays"
-                      : "Sender pays"}
+                    {getPayerLabel(selectedBooking.payment?.responsibility)}
                   </p>
                   <small>
                     Payment status:{" "}
-                    {selectedBooking.payment?.status === "paid"
-                      ? "Paid"
-                      : selectedBooking.payment?.status === "pending"
-                        ? "Awaiting payment"
-                        : selectedBooking.payment?.status === "due_on_delivery"
-                          ? "Due on delivery"
-                          : selectedBooking.payment?.status === "collected"
-                            ? "Collected by rider"
-                            : selectedBooking.payment?.status}
+                    {getPaymentStatusLabel(selectedBooking.payment?.status)}
                   </small>
                   <small>
                     Parcel requirements accepted:{" "}
@@ -668,10 +653,26 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              <OrderPaymentSummary
+                batchReference={selectedBooking.batchReference}
+                cancelledReferences={deliveryBookings
+                  .filter((booking) => booking.status === "cancelled")
+                  .map((booking) => booking.reference)}
+                key={selectedBooking.reference}
+                reference={selectedBooking.reference}
+              />
+
               {selectedBooking.rider && (
                 <div className="admin-assigned-rider">
                   <h3>Assigned rider</h3>
                   <p>{selectedBooking.rider.name}</p>
+                  {selectedBooking.status === "assigned" && (
+                    <p>
+                      {isAcceptedByRider(selectedBooking)
+                        ? `Accepted ${formatDate(selectedBooking.riderAcceptedAt)}`
+                        : "Waiting for the rider to accept"}
+                    </p>
+                  )}
                   {selectedBooking.rider.phone && (
                     <a href={`tel:${selectedBooking.rider.phone}`}>
                       {selectedBooking.rider.phone}
@@ -738,19 +739,6 @@ export default function AdminDashboard() {
                         </select>
                       </label>
                     )}
-                    <button
-                      className="admin-action-button admin-secondary-action"
-                      disabled={isUpdating}
-                      onClick={() =>
-                        updateBooking("set_delivery_type", {
-                          deliveryType,
-                          hubLocation,
-                        })
-                      }
-                      type="button"
-                    >
-                      {isUpdating ? "Saving…" : "Save delivery route"}
-                    </button>
                   </>
                 )}
                 {["pending", "assigned", "in_transit", "at_hub"].includes(
@@ -791,11 +779,13 @@ export default function AdminDashboard() {
                       disabled={
                         isUpdating ||
                         !selectedRiderId ||
-                        (normalizeStatus(selectedBooking.status) === "pending" &&
-                          routeNeedsSave)
+                        (["assigned", "in_transit"].includes(
+                          normalizeStatus(selectedBooking.status)
+                        ) &&
+                          selectedRiderId === selectedBooking.rider?.userId)
                       }
                       onClick={() =>
-                        updateBooking("assign", { riderId: selectedRiderId })
+                        updateBooking("assign")
                       }
                       type="button"
                     >
