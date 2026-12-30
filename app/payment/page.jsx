@@ -50,12 +50,12 @@ export default function PaymentPage() {
   }, []);
 
   useEffect(() => {
-    // Signed-in customers get their account email filled in; guests type one.
+    // Signed-in customers get their receipt by email; guests pay without one.
     fetch("/api/auth/session")
       .then((response) => response.json())
       .then((session) => {
         if (session.authenticated && session.user?.email) {
-          setEmail((current) => current || session.user.email);
+          setEmail(session.user.email);
         }
       })
       .catch(() => {});
@@ -68,8 +68,7 @@ export default function PaymentPage() {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
-  const continueToPayment = async (event) => {
-    event.preventDefault();
+  const continueToPayment = async () => {
     setIsRedirecting(true);
     setError("");
     try {
@@ -77,7 +76,7 @@ export default function PaymentPage() {
       const response = await fetch("/api/delivery-bookings/payment/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...order, email: email.trim() }),
+        body: JSON.stringify(email ? { ...order, email } : order),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
@@ -154,37 +153,19 @@ export default function PaymentPage() {
               </div>
             )}
             {amountDueNow > 0 ? (
-              <form
-                className="mx-auto mt-7 max-w-sm text-left"
-                onSubmit={continueToPayment}
-              >
-                <label
-                  className="block text-sm font-medium text-gray-700"
-                  htmlFor="payment-email"
-                >
-                  Email for your receipt
-                </label>
-                <input
-                  autoComplete="email"
-                  className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900"
-                  id="payment-email"
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  required
-                  type="email"
-                  value={email}
-                />
+              <>
                 <button
-                  className="mt-4 w-full rounded-full bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-7 rounded-full bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={isRedirecting}
-                  type="submit"
+                  onClick={continueToPayment}
+                  type="button"
                 >
                   {isRedirecting ? "Opening secure payment…" : "Continue to payment"}
                 </button>
-                <p className="mt-3 text-center text-sm text-gray-500">
+                <p className="mt-3 text-sm text-gray-500">
                   You will be taken to SeerBit to pay securely.
                 </p>
-              </form>
+              </>
             ) : orderDetails && !isLoading ? (
               <Link
                 className="mt-7 inline-block rounded-full bg-orange-600 px-6 py-3 font-semibold text-white"
