@@ -1,20 +1,56 @@
+import { cookies } from "next/headers";
+import Image from "next/image";
+import Link from "next/link";
 import {
-  FaArrowRight,
   FaBoxOpen,
   FaCheck,
-  FaChevronDown,
   FaGlobeAfrica,
   FaHeadset,
   FaMapMarkerAlt,
-  FaMotorcycle,
   FaShieldAlt,
   FaShippingFast,
   FaStore,
 } from "react-icons/fa";
-import { cookies } from "next/headers";
-import Link from "next/link";
-import LandingHeader from "@/components/LandingHeader";
 import BookDeliveryDialog from "@/components/BookDeliveryDialog";
+import Footer from "@/components/Footer";
+import LandingHeader from "@/components/LandingHeader";
+import Arrow from "@/components/site/Arrow";
+import AudienceTabs from "@/components/site/AudienceTabs";
+import Headline from "@/components/site/Headline";
+import HelpCard from "@/components/site/HelpCard";
+import HeroNetwork from "@/components/site/HeroNetwork";
+import OrderLookup from "@/components/site/OrderLookup";
+import ParcelLimits from "@/components/site/ParcelLimits";
+import PriceEstimate from "@/components/site/PriceEstimate";
+import SiteMotion from "@/components/site/SiteMotion";
+import { DELIVERY_FEE_NGN, MAX_DELIVERIES } from "@/config/pricing";
+
+const fee = `₦${DELIVERY_FEE_NGN.toLocaleString("en-NG")}`;
+
+const facts = [
+  { value: fee, label: "For each delivery" },
+  { value: `Up to ${MAX_DELIVERIES}`, label: "Deliveries in one order" },
+  { value: "Pay now", label: "Or let the recipient pay on delivery" },
+  { value: "Lagos", label: "Where we collect and deliver" },
+];
+
+const bookingSteps = [
+  {
+    title: "Your details and pickup",
+    description:
+      "Add your contact details and where the rider should collect the parcel.",
+  },
+  {
+    title: "Who are we delivering to?",
+    description:
+      "Add the recipient, their address, the parcel type and who will pay.",
+  },
+  {
+    title: "Review your order",
+    description:
+      "Check everything and see the total. Then pay, or leave it to the recipient.",
+  },
+];
 
 const services = [
   {
@@ -56,39 +92,6 @@ const services = [
   },
 ];
 
-const gallery = [
-  {
-    image:
-      "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=800&q=85",
-    label: "Delivery truck travelling along a road",
-    className: "gallery-tall",
-  },
-  {
-    image:
-      "https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=800&q=85",
-    label: "Packages ready for delivery",
-    className: "",
-  },
-  {
-    image:
-      "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=85",
-    label: "Organised parcel warehouse",
-    className: "",
-  },
-  {
-    image:
-      "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=800&q=85",
-    label: "Delivery van on the road",
-    className: "",
-  },
-  {
-    image:
-      "https://images.unsplash.com/photo-1616401784845-180882ba9ba8?auto=format&fit=crop&w=800&q=85",
-    label: "Courier handing over a parcel",
-    className: "gallery-wide",
-  },
-];
-
 const benefits = [
   {
     icon: FaShippingFast,
@@ -117,6 +120,15 @@ const faqs = [
       "Use the Book a delivery form to share your pickup, recipient, and parcel details. Our team will take it from there.",
   },
   {
+    question: "How much does a delivery cost?",
+    answer: `Each delivery is ${fee}. You see the total before you pay, and the payment provider may add a small processing fee to online payments.`,
+  },
+  {
+    question: "Can the recipient pay?",
+    answer:
+      "Yes. Each delivery can have its own payment choice: you pay now, or the recipient pays on delivery.",
+  },
+  {
     question: "Can I send a parcel from my home or office?",
     answer:
       "Yes. Ask our team about arranging a pickup from your preferred location.",
@@ -133,33 +145,6 @@ const faqs = [
   },
 ];
 
-function Brand({ footer = false }) {
-  return (
-    <Link
-      href="/"
-      className={`brand${footer ? " brand-footer" : ""}`}
-      aria-label="AH Delivery home"
-    >
-      <span className="brand-mark">
-        <FaShippingFast aria-hidden="true" />
-      </span>
-      <span>
-        <strong>AH</strong> Delivery
-      </span>
-    </Link>
-  );
-}
-
-function SectionHeading({ eyebrow, title, description, centered = false }) {
-  return (
-    <div className={`section-heading${centered ? " section-heading-center" : ""}`}>
-      <span className="eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
-      {description && <p>{description}</p>}
-    </div>
-  );
-}
-
 export default async function Home() {
   const cookieStore = await cookies();
   const isSignedIn = Boolean(
@@ -168,259 +153,261 @@ export default async function Home() {
   );
 
   return (
-    <main>
+    <div className="site">
+      <SiteMotion />
       <LandingHeader />
-
-      <section className="hero">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <span className="eyebrow hero-eyebrow">
-              <span className="eyebrow-dot" />
-              DELIVERY THAT MOVES WITH YOU
-            </span>
-            <h1>
-              Send it our way.
-              <br />
-              <span>We’ll take it from here.</span>
-            </h1>
-            <p className="hero-description">
-              From a parcel across town to regular business deliveries, book a
-              pickup and let our team handle the handoff.
-            </p>
-            <div className="hero-actions">
-              <div id="booking">
+      <main>
+        <section className="site-hero">
+          <div className="site-container">
+            <div>
+              <p className="site-eyebrow">Delivery that moves with you</p>
+              <Headline
+                as="h1"
+                highlight="We’ll take it from here."
+                text="Send it our way."
+              />
+              <p className="site-lead" data-reveal="rise">
+                From a parcel across town to regular business deliveries, book a
+                pickup and let our team handle the handoff.
+              </p>
+              <div className="site-actions" data-reveal="rise" id="booking">
                 <BookDeliveryDialog />
+                {!isSignedIn && (
+                  <Link className="site-button is-outline" href="/register">
+                    New to AH? Get started
+                  </Link>
+                )}
               </div>
-              {isSignedIn ? (
-                <button
-                  className="text-link text-link-button"
-                  disabled
-                  title="Mobile app download is not available yet."
-                  type="button"
-                >
-                  Download mobile app <FaArrowRight aria-hidden="true" />
-                </button>
-              ) : (
-                <Link className="text-link" href="/register">
-                  New to AH? Get started <FaArrowRight aria-hidden="true" />
-                </Link>
+              <div className="site-track" data-reveal="rise" id="track">
+                <h2>
+                  <FaMapMarkerAlt aria-hidden="true" /> Check on my delivery
+                </h2>
+                <OrderLookup />
+              </div>
+              <p className="site-assurance" data-reveal="rise">
+                <FaCheck aria-hidden="true" /> Care from pickup to delivery
+              </p>
+            </div>
+            <HeroNetwork />
+          </div>
+          <dl className="site-container site-facts">
+            {facts.map(({ value, label }) => (
+              <div key={label}>
+                <dt>{value}</dt>
+                <dd>{label}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="site-band is-paper" id="services">
+          <div className="site-container">
+            <div className="site-heading is-split">
+              <div>
+                <p className="site-eyebrow">What we do</p>
+                <Headline highlight="get there." text="A better way to" />
+              </div>
+              <p data-reveal="rise">
+                Good service starts with the right delivery. Find the one that
+                fits yours.
+              </p>
+            </div>
+            <div className="site-services">
+              {services.map(
+                ({ icon: Icon, title, description, featured }, index) => (
+                  <Link
+                    className={featured ? "is-featured" : undefined}
+                    data-reveal="pop"
+                    href="/#booking"
+                    key={title}
+                    style={{ "--delay": `${(index % 3) * 80}ms` }}
+                  >
+                    <span className="site-service-icon">
+                      <Icon aria-hidden="true" />
+                    </span>
+                    <Arrow />
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                  </Link>
+                )
               )}
             </div>
-            <div className="hero-assurance">
-              <span className="assurance-icon">
-                <FaCheck aria-hidden="true" />
-              </span>
-              <span>Care from pickup to delivery</span>
-            </div>
           </div>
+        </section>
 
-          <div className="hero-visual">
-            <div
-              className="hero-photo"
-              role="img"
-              aria-label="A delivery truck travelling along a road"
-            />
-            <div className="hero-image-shape" />
-            <div className="delivery-note">
-              <span className="note-icon">
-                <FaBoxOpen aria-hidden="true" />
-              </span>
-              <span>
-                <strong>Ready when you are</strong>
-                <small>We’ll take it from here</small>
-              </span>
-              <span className="note-check">
-                <FaCheck aria-hidden="true" />
-              </span>
-            </div>
-            <div className="route-note">
-              <span className="route-icon">
-                <FaMapMarkerAlt aria-hidden="true" />
-              </span>
-              <span>
-                <strong>Door to door</strong>
-                <small>Right where it belongs</small>
-              </span>
-            </div>
-            <span className="hero-spark spark-one">✳</span>
-            <span className="hero-spark spark-two">✳</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="service-section page-section" id="services">
-        <div className="section-container">
-          <SectionHeading
-            eyebrow="WHAT WE DO"
-            title="A better way to get there."
-            description="Good service starts with the right delivery. Find the one that fits yours."
-            centered
-          />
-          <div className="service-grid">
-            {services.map(({ icon: Icon, title, description, featured }) => (
-              <article
-                className={`service-card${featured ? " service-card-featured" : ""}`}
-                key={title}
-              >
-                <span className="service-icon">
-                  <Icon aria-hidden="true" />
-                </span>
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <a
-                  className="service-link"
-                  href="#contact"
-                  aria-label={`Learn more about ${title}`}
-                >
-                  Learn more <FaArrowRight aria-hidden="true" />
-                </a>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="audience-section page-section" id="join-ah">
-        <div className="section-container">
-          <SectionHeading
-            eyebrow="YOUR NEXT MOVE"
-            title="Send a parcel. Or ride with the team."
-            description="Whether you’re sending something important or ready to earn on the road, there’s a place for you at AH."
-            centered
-          />
-          <div className="audience-grid">
-            <article className="audience-card">
-              <span className="audience-icon">
-                <FaBoxOpen aria-hidden="true" />
-              </span>
-              <span className="audience-eyebrow">FOR CUSTOMERS</span>
-              <h3>Make sending feel simple.</h3>
-              <p>
-                Create your AH account, arrange a pickup, and let us take your
-                parcel from here to there.
+        <section className="site-price" id="price">
+          <div className="site-container">
+            <div>
+              <p className="site-eyebrow">Book a delivery</p>
+              <Headline text="Who will pay the delivery fee?" />
+              <p className="site-copy" data-reveal="rise">
+                Add one recipient for each drop-off. Each delivery can have its
+                own payment choice.
               </p>
-              <Link className="button audience-button" href="/register">
-                Get your delivery moving <FaArrowRight aria-hidden="true" />
-              </Link>
-            </article>
-            <article className="audience-card audience-card-rider">
-              <span className="audience-icon">
-                <FaMotorcycle aria-hidden="true" />
-              </span>
-              <span className="audience-eyebrow">FOR RIDERS</span>
-              <h3>Turn your route into opportunity.</h3>
-              <p>
-                Join the team bringing parcels safely home, one delivery at a
-                time.
-              </p>
-              <Link className="button audience-button" href="/rider-signup">
-                Ride with AH <FaArrowRight aria-hidden="true" />
-              </Link>
-            </article>
+              <ParcelLimits />
+            </div>
+            <PriceEstimate />
           </div>
-        </div>
-      </section>
-
-      <section className="gallery-section page-section">
-        <div className="section-container">
-          <SectionHeading
-            eyebrow="A CLOSER LOOK"
-            title="Every parcel has a story."
-            description="A little care goes a long way. Here’s a glimpse of the people and moments behind every delivery."
-            centered
-          />
-          <div className="gallery-grid">
-            {gallery.map(({ image, label, className }) => (
-              <div
-                className={`gallery-image ${className}`}
-                key={label}
-                role="img"
-                aria-label={label}
-                style={{ backgroundImage: `url("${image}")` }}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="about-section page-section" id="about">
-        <div className="section-container about-layout">
-          <div className="about-copy">
-            <SectionHeading
-              eyebrow="THE AH DIFFERENCE"
-              title="Here for the handoff, and everything around it."
-              description="Great delivery is about more than getting from A to B. It’s about trust, clear communication, and knowing someone’s taking care of it."
-            />
-            <a className="button" href="#join-ah">
-              Find your place at AH <FaArrowRight aria-hidden="true" />
-            </a>
-          </div>
-          <div className="benefit-list">
-            {benefits.map(({ icon: Icon, title, description }, index) => (
-              <article className="benefit-item" key={title}>
-                <span className="benefit-number">0{index + 1}</span>
-                <span className="benefit-icon">
-                  <Icon aria-hidden="true" />
-                </span>
+          <ol className="site-container site-booking-steps">
+            {bookingSteps.map(({ title, description }, index) => (
+              <li data-reveal="rise" key={title}>
+                <span aria-hidden="true">{index + 1}</span>
                 <div>
                   <h3>{title}</h3>
                   <p>{description}</p>
                 </div>
-              </article>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
+          </ol>
+        </section>
 
-      <section className="faq-section page-section" id="faq">
-        <div className="section-container faq-layout">
-          <SectionHeading
-            eyebrow="GOOD TO KNOW"
-            title="A few things you might be wondering."
-            description="Can’t find what you’re looking for? Our team is happy to help."
-          />
-          <div className="faq-list">
-            {faqs.map(({ question, answer }, index) => (
-              <details className="faq-item" key={question} open={index === 0}>
-                <summary>
-                  <span>{question}</span>
-                  <FaChevronDown aria-hidden="true" />
-                </summary>
-                <p>{answer}</p>
-              </details>
-            ))}
+        <section className="site-band is-dark" id="join-ah">
+          <div className="site-container">
+            <div className="site-heading is-split">
+              <div>
+                <p className="site-eyebrow">Your next move</p>
+                <Headline
+                  highlight="Or ride with the team."
+                  text="Send a parcel."
+                />
+              </div>
+              <p data-reveal="rise">
+                Whether you’re sending something important or ready to earn on
+                the road, there’s a place for you at AH.
+              </p>
+            </div>
+            <AudienceTabs />
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="contact-section" id="contact">
-        <div className="contact-inner">
-          <div>
-            <span className="eyebrow">YOUR NEXT DELIVERY STARTS HERE</span>
-            <h2>Let’s get it moving.</h2>
-            <p>Tell us what you need delivered. We’ll help with the rest.</p>
+        <section className="site-band">
+          <div className="site-container">
+            <div className="site-heading is-split">
+              <div>
+                <p className="site-eyebrow">A closer look</p>
+                <Headline highlight="has a story." text="Every parcel" />
+              </div>
+              <p data-reveal="rise">
+                A little care goes a long way. Here’s a glimpse of the people
+                and moments behind every delivery.
+              </p>
+            </div>
+            <div className="site-gallery">
+              <div className="site-photo" data-reveal="photo">
+                <Image
+                  alt="Courier handing over a parcel"
+                  fill
+                  sizes="(min-width: 960px) 760px, 100vw"
+                  src="/images/handover.webp"
+                />
+                <p>Care from pickup to delivery</p>
+              </div>
+              <div className="site-photo" data-reveal="photo">
+                <Image
+                  alt="Packages ready for delivery"
+                  fill
+                  sizes="(min-width: 960px) 480px, 100vw"
+                  src="/images/business.webp"
+                />
+                <p>Business delivery</p>
+              </div>
+              <div className="site-photo" data-reveal="photo">
+                <Image
+                  alt="A delivery rider on a motorbike in city traffic"
+                  fill
+                  sizes="(min-width: 960px) 420px, 100vw"
+                  src="/images/rider.webp"
+                />
+                <p>Express courier</p>
+              </div>
+            </div>
           </div>
-          <Link className="button button-light" href="/#booking">
-            Arrange a pickup <FaArrowRight aria-hidden="true" />
-          </Link>
-        </div>
-      </section>
+        </section>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <Brand footer />
-          <p>Moving what matters, with a little more care.</p>
-          <div className="footer-links">
-            <a href="#services">Services</a>
-            <a href="#about">About</a>
-            <a href="#faq">FAQs</a>
-            <a href="#join-ah">Join AH</a>
+        <section className="site-band is-peach" id="about">
+          <div className="site-container">
+            <div className="site-heading is-split">
+              <div>
+                <p className="site-eyebrow">The AH difference</p>
+                <Headline
+                  highlight="and everything around it."
+                  text="Here for the handoff,"
+                />
+              </div>
+              <p data-reveal="rise">
+                Great delivery is about more than getting from A to B. It’s
+                about trust, clear communication, and knowing someone’s taking
+                care of it.
+              </p>
+            </div>
+            <ol className="site-steps">
+              {benefits.map(({ icon: Icon, title, description }, index) => (
+                <li
+                  data-reveal="pop"
+                  key={title}
+                  style={{ "--delay": `${index * 110}ms` }}
+                >
+                  <div>
+                    <span className="site-step-number">0{index + 1}</span>
+                    <span className="site-step-icon">
+                      <Icon aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <a className="site-button is-ink site-after" href="#join-ah">
+              Find your place at AH <Arrow />
+            </a>
           </div>
-          <span className="copyright">
-            © AH Delivery. All rights reserved.
-          </span>
-        </div>
-      </footer>
-    </main>
+        </section>
+
+        <section className="site-band" id="faq">
+          <div className="site-container site-columns">
+            <div>
+              <p className="site-eyebrow">Good to know</p>
+              <Headline
+                highlight="wondering."
+                text="A few things you might be"
+              />
+              <p className="site-copy" data-reveal="rise">
+                Can’t find what you’re looking for? Our team is happy to help.
+              </p>
+              <HelpCard />
+            </div>
+            <div className="site-faq" data-reveal="rise">
+              {faqs.map(({ question, answer }, index) => (
+                <details key={question} open={index === 0}>
+                  <summary>{question}</summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="site-contact" id="contact">
+          <div className="site-container">
+            <div>
+              <p className="site-eyebrow">Your next delivery starts here</p>
+              <Headline text="Let’s get it moving." />
+              <p>Tell us what you need delivered. We’ll help with the rest.</p>
+              <Link className="site-button is-ink" href="/#booking">
+                Arrange a pickup <Arrow />
+              </Link>
+            </div>
+            <div className="site-contact-lookup">
+              <h3>Check on my delivery</h3>
+              <OrderLookup />
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
   );
 }

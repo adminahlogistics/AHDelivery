@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import LandingHeader from "@/components/LandingHeader";
+import Arrow from "@/components/site/Arrow";
+import HelpCard from "@/components/site/HelpCard";
 import { buildOrderQuery, resolveReturnedPayment } from "@/lib/deliveryPayment";
 
 const MAX_CHECKS = 5;
@@ -105,24 +108,22 @@ export default function DeliveryPaymentCompletePage() {
   const orderReference = batchReference || reference;
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-orange-600">
-          AH Parcel Delivery
-        </p>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {heading}
-        </h1>
-        <p className="mt-4 leading-7 text-gray-600">
-          {message}
-        </p>
-        {orderReference && (
+    <div className="checkout-page">
+      <LandingHeader />
+      <main className="checkout-main">
+        <div className="checkout-card">
+          <p className="site-eyebrow">AH Parcel Delivery</p>
+          <h1>{heading}</h1>
+          <p className="mt-4 leading-7 text-gray-600">
+            {message}
+          </p>
+          {orderReference && (
           <p className="mt-4 text-sm text-gray-700">
             Order reference: <strong>{orderReference}</strong>
           </p>
         )}
 
-        {order && (
+          {order && (
           <div className="mt-6 rounded-xl border border-gray-200 text-left">
             <div className="grid grid-cols-2 gap-3 border-b border-gray-100 p-4 text-sm">
               <span className="text-gray-500">Deliveries</span>
@@ -165,18 +166,18 @@ export default function DeliveryPaymentCompletePage() {
           </div>
         )}
 
-        {["pending", "unavailable"].includes(status) && (
+          {["pending", "unavailable"].includes(status) && (
           <button
-            className="mt-6 block w-full rounded-full bg-orange-600 px-5 py-2.5 font-medium text-white hover:bg-orange-700"
+            className="site-button is-primary"
             onClick={() => setCheckRound((round) => round + 1)}
             type="button"
           >
-            Check again
+            Check again <Arrow />
           </button>
         )}
-        {["pending", "failed"].includes(status) && orderReference && (
+          {["pending", "failed"].includes(status) && orderReference && (
           <Link
-            className="mt-4 inline-block rounded-full border border-gray-300 px-5 py-2.5 font-medium text-gray-700"
+            className="site-button is-outline"
             href={
               batchReference
                 ? `/payment?${buildOrderQuery({ batchReference })}`
@@ -186,12 +187,14 @@ export default function DeliveryPaymentCompletePage() {
             Return to checkout
           </Link>
         )}
-        <div>
-          <Link className="mt-6 inline-block text-sm font-medium text-gray-700 underline" href="/">
-            Return home
-          </Link>
+          <div>
+            <Link className="mt-6 inline-block text-sm font-medium text-gray-700 underline" href="/">
+              Return home
+            </Link>
+          </div>
         </div>
-      </div>
-    </main>
+        <HelpCard text="Our team is happy to help with your order." />
+      </main>
+    </div>
   );
 }

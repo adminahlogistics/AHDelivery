@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Arrow from "@/components/site/Arrow";
 import { PARCEL_CATEGORIES } from "@/config/parcelCategories";
+import { DELIVERY_FEE_NGN, MAX_DELIVERIES } from "@/config/pricing";
 import {
   FaArrowLeft,
   FaArrowRight,
@@ -15,8 +18,6 @@ import {
   FaTrash,
 } from "react-icons/fa";
 
-const DELIVERY_FEE_NGN = 5000;
-const MAX_DELIVERIES = 20;
 const recentAddresses = [
   {
     label: "Home",
@@ -114,6 +115,24 @@ export default function BookDeliveryDialog() {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const idempotencyKeyRef = useRef(null);
+
+  useEffect(() => {
+    // Every "/#booking" link opens this dialog, including links from other pages.
+    const openFromLink = (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const link = event.target.closest?.('a[href="/#booking"]');
+      if (!link) return;
+      event.preventDefault();
+      setIsOpen(true);
+    };
+
+    if (window.location.hash === "#booking") {
+      setIsOpen(true);
+      window.history.replaceState(window.history.state, "", "/");
+    }
+    document.addEventListener("click", openFromLink, true);
+    return () => document.removeEventListener("click", openFromLink, true);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -332,19 +351,15 @@ export default function BookDeliveryDialog() {
   return (
     <>
       <button
-        className="button hero-primary-button"
+        className="site-button is-primary"
         type="button"
         onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
       >
-        <span className="hero-primary-button-copy">
-          <strong>Book a delivery</strong>
-          <small>Send or receive</small>
-        </span>
-        <FaArrowRight aria-hidden="true" />
+        Book a delivery <Arrow />
       </button>
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
           className="booking-dialog-backdrop"
           onMouseDown={(event) => {
@@ -910,7 +925,8 @@ export default function BookDeliveryDialog() {
               </>
             )}
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

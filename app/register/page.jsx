@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FaArrowRight, FaShippingFast } from "react-icons/fa";
 import LandingHeader from "@/components/LandingHeader";
+import AuthAside from "@/components/site/AuthAside";
 
 const initialForm = {
   name: "",
@@ -79,7 +80,8 @@ export default function RegisterPage() {
   return (
     <main className="register-page">
       <LandingHeader />
-      <section className="register-section">
+      <section className="register-section has-aside">
+        <AuthAside />
         <div className="register-card">
           <div className="register-brand-mark">
             <FaShippingFast aria-hidden="true" />

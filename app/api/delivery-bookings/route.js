@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/accessControl";
 import { getCustomerSession } from "@/lib/customerSession";
 import { DELIVERY_HUBS } from "@/config/deliveryHubs";
 import { PARCEL_CATEGORIES } from "@/config/parcelCategories";
+import { DELIVERY_FEE_NGN } from "@/config/pricing";
 import { normalizeCustomerPhone } from "@/lib/customerIdentity";
 import CustomerBlock from "@/models/CustomerBlock";
 import DeliveryBooking from "@/models/DeliveryBooking";
@@ -12,7 +13,6 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const DEMO_FARE_NGN = 5000;
 const DISPATCHABLE_PAYMENT_STATUSES = ["paid", "due_on_delivery", "collected"];
 const MAX_BATCH_SIZE = 20;
 
@@ -45,7 +45,7 @@ export async function GET() {
       .select(
         "reference batchReference batchIndex batchSize direction pickup delivery sender recipient parcel.category parcel.description parcel.declaredValue parcel.acceptedParcelRequirements quote payment status deliveryType hubLocation hubAddress currentLeg rider riderAssignmentHistory assignedAt startedAt hubReceivedAt completedAt createdAt"
       )
-      .sort({ reference: 1 })
+      .sort({ createdAt: -1, batchIndex: 1 })
       .lean();
 
     return NextResponse.json({ success: true, bookings });
@@ -477,7 +477,7 @@ export async function POST(request) {
               },
               vehicleType: "motorbike",
               quote: {
-                amount: DEMO_FARE_NGN,
+                amount: DELIVERY_FEE_NGN,
                 currency: "NGN",
                 isDemo: true,
               },

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Footer from "@/components/Footer";
+import Arrow from "@/components/site/Arrow";
+import HelpCard from "@/components/site/HelpCard";
 import LandingHeader from "@/components/LandingHeader";
 import { buildOrderQuery, savePendingPayment } from "@/lib/deliveryPayment";
 
@@ -105,84 +107,88 @@ export default function PaymentPage() {
 
   return (
     <>
-      <LandingHeader />
-      <main className="mx-auto min-h-[55vh] max-w-xl px-6 py-20 text-center">
-        <p className="text-sm font-semibold uppercase tracking-wide text-orange-600">
-          Secure checkout
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold text-gray-900">
-          Confirm delivery payment
-        </h1>
-        {reference || batchReference ? (
-          <>
-            <p className="mt-6 text-gray-600">
-              Order <strong>{batchReference || reference}</strong>
-            </p>
-            <p className="mt-2 text-3xl font-semibold text-gray-900">
-              {isLoading ? "Loading…" : `₦${amountDueNow.toLocaleString()}`}
-            </p>
-            <p className="mt-2 text-sm text-gray-600">Payable now</p>
-            {orderDetails?.deliveries?.length > 0 && (
-              <div className="mt-6 rounded-xl border border-gray-200 text-left">
-                {orderDetails.deliveries.map((delivery) => (
-                  <div
-                    className="flex items-start justify-between gap-4 border-b border-gray-100 px-4 py-3 last:border-b-0"
-                    key={delivery.reference}
-                  >
-                    <span>
-                      <strong className="block text-sm text-gray-800">
-                        {delivery.recipient?.name || "Recipient"}
-                      </strong>
-                      <small className="text-gray-500">
-                        {delivery.paymentResponsibility === "recipient"
-                          ? reference
-                            ? delivery.paymentStatus === "paid"
-                              ? "Recipient payment complete"
-                              : "Recipient payment link"
-                            : "Pay on delivery"
-                          : delivery.paymentStatus === "paid"
-                            ? "Already paid"
-                            : "Pay now"}
-                      </small>
-                    </span>
-                    <strong className="whitespace-nowrap text-sm text-gray-800">
-                      ₦{delivery.amount.toLocaleString()}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-            )}
-            {amountDueNow > 0 ? (
+      <div className="checkout-page">
+        <LandingHeader />
+        <main className="checkout-main">
+          <div className="checkout-card">
+            <p className="site-eyebrow">Secure checkout</p>
+            <h1>
+              Confirm delivery payment
+            </h1>
+            {reference || batchReference ? (
               <>
-                <button
-                  className="mt-7 rounded-full bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={isRedirecting}
-                  onClick={continueToPayment}
-                  type="button"
-                >
-                  {isRedirecting ? "Opening secure payment…" : "Continue to payment"}
-                </button>
-                <p className="mt-3 text-sm text-gray-500">
-                  You will be taken to SeerBit to pay securely.
+                <p className="mt-6 text-gray-600">
+                  Order <strong>{batchReference || reference}</strong>
                 </p>
+                <p className="checkout-amount">
+                  {isLoading ? "Loading…" : `₦${amountDueNow.toLocaleString()}`}
+                </p>
+                <p className="mt-2 text-sm text-gray-600">Payable now</p>
+                {orderDetails?.deliveries?.length > 0 && (
+                <div className="mt-6 rounded-xl border border-gray-200 text-left">
+                  {orderDetails.deliveries.map((delivery) => (
+                    <div
+                      className="flex items-start justify-between gap-4 border-b border-gray-100 px-4 py-3 last:border-b-0"
+                      key={delivery.reference}
+                    >
+                      <span>
+                        <strong className="block text-sm text-gray-800">
+                          {delivery.recipient?.name || "Recipient"}
+                        </strong>
+                        <small className="text-gray-500">
+                          {delivery.paymentResponsibility === "recipient"
+                            ? reference
+                              ? delivery.paymentStatus === "paid"
+                                ? "Recipient payment complete"
+                                : "Recipient payment link"
+                              : "Pay on delivery"
+                            : delivery.paymentStatus === "paid"
+                              ? "Already paid"
+                              : "Pay now"}
+                        </small>
+                      </span>
+                      <strong className="whitespace-nowrap text-sm text-gray-800">
+                        ₦{delivery.amount.toLocaleString()}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+                {amountDueNow > 0 ? (
+                  <>
+                    <button
+                      className="site-button is-primary"
+                      disabled={isRedirecting}
+                      onClick={continueToPayment}
+                      type="button"
+                  >
+                      {isRedirecting ? "Opening secure payment…" : "Continue to payment"}
+                      <Arrow />
+                    </button>
+                    <p className="mt-3 text-sm text-gray-500">
+                      You will be taken to SeerBit to pay securely.
+                    </p>
+                  </>
+              ) : orderDetails && !isLoading ? (
+                <Link
+                  className="site-button is-primary"
+                  href={`/delivery-payment-complete?${buildOrderQuery({ batchReference, reference })}`}
+                >
+                  Continue to order confirmation <Arrow />
+                </Link>
+              ) : null}
               </>
-            ) : orderDetails && !isLoading ? (
-              <Link
-                className="mt-7 inline-block rounded-full bg-orange-600 px-6 py-3 font-semibold text-white"
-                href={`/delivery-payment-complete?${buildOrderQuery({ batchReference, reference })}`}
-              >
-                Continue to order confirmation
-              </Link>
-            ) : null}
-          </>
-        ) : (
-          <p className="mt-6 text-gray-600">No delivery reference was provided.</p>
-        )}
-        {error && <p className="mt-5 text-sm text-red-700" role="alert">{error}</p>}
-        <Link className="mt-6 block text-sm text-gray-600 underline" href="/">
-          Cancel and return home
-        </Link>
-      </main>
+          ) : (
+            <p className="mt-6 text-gray-600">No delivery reference was provided.</p>
+          )}
+            {error && <p className="mt-5 text-sm text-red-700" role="alert">{error}</p>}
+            <Link className="mt-6 block text-sm text-gray-600 underline" href="/">
+              Cancel and return home
+            </Link>
+          </div>
+          <HelpCard text="Our team is happy to help with your order." />
+        </main>
+      </div>
       <Footer />
     </>
   );

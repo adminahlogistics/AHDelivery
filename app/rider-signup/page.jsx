@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FaArrowRight, FaMotorcycle } from "react-icons/fa";
 import LandingHeader from "@/components/LandingHeader";
+import AuthAside from "@/components/site/AuthAside";
 
 const initialForm = { name: "", email: "", phone: "", password: "" };
 
@@ -61,7 +62,8 @@ export default function RiderSignupPage() {
   return (
     <main className="register-page">
       <LandingHeader />
-      <section className="register-section">
+      <section className="register-section has-aside">
+        <AuthAside audience="rider" />
         <div className="register-card">
           <div className="register-brand-mark">
             <FaMotorcycle aria-hidden="true" />

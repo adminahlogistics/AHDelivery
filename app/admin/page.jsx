@@ -1,5 +1,6 @@
 "use client";
 
+import { sortNewestFirst } from "@/lib/sortBookings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FaArrowRight,
@@ -185,7 +186,7 @@ export default function AdminDashboard() {
 
   const visibleBookings = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return deliveryBookings
+    const matches = deliveryBookings
       .filter((booking) => normalizeStatus(booking.status) === activeStatus)
       .filter((booking) => {
         if (!search) return true;
@@ -206,8 +207,8 @@ export default function AdminDashboard() {
         ]
           .filter(Boolean)
           .some((value) => value.toLowerCase().includes(search));
-      })
-      .sort((left, right) => left.reference.localeCompare(right.reference));
+      });
+    return sortNewestFirst(matches);
   }, [activeStatus, deliveryBookings, query]);
 
   const visibleBatchGroups = useMemo(() => {
@@ -382,7 +383,7 @@ export default function AdminDashboard() {
             <p>
               {bookingsLoading
                 ? "Loading saved requests…"
-                : `${visibleBookings.length} order${visibleBookings.length === 1 ? "" : "s"} · sorted by reference`}
+                : `${visibleBookings.length} order${visibleBookings.length === 1 ? "" : "s"} · newest first`}
             </p>
           </div>
           <span className="admin-live-indicator">

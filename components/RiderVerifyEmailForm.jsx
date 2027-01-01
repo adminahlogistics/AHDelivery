@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FaArrowRight, FaCheck, FaMotorcycle } from "react-icons/fa";
 import LandingHeader from "@/components/LandingHeader";
+import AuthAside from "@/components/site/AuthAside";
 
 export default function RiderVerifyEmailForm({ initialEmail }) {
   const [code, setCode] = useState("");
@@ -83,7 +84,8 @@ export default function RiderVerifyEmailForm({ initialEmail }) {
   return (
     <main className="register-page">
       <LandingHeader />
-      <section className="register-section">
+      <section className="register-section has-aside">
+        <AuthAside audience="rider" />
         <div className="register-card">
           <div className="register-brand-mark">
             {verified ? <FaCheck aria-hidden="true" /> : <FaMotorcycle aria-hidden="true" />}

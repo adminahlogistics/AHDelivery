@@ -519,6 +519,8 @@ function DashboardView({
   );
 }
 
+const DISTANCE_ACTIONS = ["arrive_hub", "complete", "collect_and_complete"];
+
 function DeliveriesView({ activeOnly = false }) {
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -551,15 +553,22 @@ function DeliveriesView({ activeOnly = false }) {
     setSavingReference(String(reference));
     setActionError("");
     try {
-      const body = { reference, action };
-      if (["arrive_hub", "complete"].includes(action)) {
-        body.distanceKm = Number(distances[reference]);
+      // The backend only completes a paid delivery, so cash is recorded first.
+      const steps =
+        action === "collect_and_complete"
+          ? ["collect_payment", "complete"]
+          : [action];
+      for (const step of steps) {
+        const body = { reference, action: step };
+        if (DISTANCE_ACTIONS.includes(step)) {
+          body.distanceKm = Number(distances[reference]);
+        }
+        await apiRequest("/api/rider/delivery-bookings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
       }
-      await apiRequest("/api/rider/delivery-bookings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not update this delivery."
@@ -592,7 +601,7 @@ function DeliveriesView({ activeOnly = false }) {
         booking.payment?.responsibility === "recipient" &&
         booking.payment?.status === "due_on_delivery"
       ) {
-        buttons.push(["collect_payment", "Record cash payment"]);
+        buttons.push(["collect_and_complete", "Cash received, complete delivery"]);
       } else {
         buttons.push(["complete", "Complete delivery"]);
       }
@@ -600,7 +609,13 @@ function DeliveriesView({ activeOnly = false }) {
 
     return (
       <div className="rider-delivery-actions">
-        {buttons.some(([action]) => ["arrive_hub", "complete"].includes(action)) && (
+        {buttons.some(([action]) => action === "collect_and_complete") && (
+          <small>
+            Collect {formatMoney(booking.quote?.amount)} cash from the recipient
+            before completing.
+          </small>
+        )}
+        {buttons.some(([action]) => DISTANCE_ACTIONS.includes(action)) && (
           <label>
             Distance (km)
             <input
@@ -620,7 +635,7 @@ function DeliveriesView({ activeOnly = false }) {
             className="rider-portal-action-button"
             disabled={
               disabled ||
-              (["arrive_hub", "complete"].includes(action) &&
+              (DISTANCE_ACTIONS.includes(action) &&
                 (!Number.isFinite(Number(distance)) || distance === ""))
             }
             key={action}
