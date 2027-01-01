@@ -8,9 +8,7 @@ import { DELIVERY_FEE_NGN, MAX_DELIVERIES } from "@/config/pricing";
 import {
   FaArrowLeft,
   FaArrowRight,
-  FaBriefcase,
   FaCrosshairs,
-  FaHome,
   FaMapMarkerAlt,
   FaPlus,
   FaShippingFast,
@@ -18,18 +16,6 @@ import {
   FaTrash,
 } from "react-icons/fa";
 
-const recentAddresses = [
-  {
-    label: "Home",
-    address: "12 Admiralty Way, Lekki Phase 1, Lagos",
-    icon: FaHome,
-  },
-  {
-    label: "Office",
-    address: "24 Adeola Odeku Street, Victoria Island, Lagos",
-    icon: FaBriefcase,
-  },
-];
 const steps = ["sender", "deliveries", "review"];
 
 const createIdempotencyKey = () =>
@@ -505,32 +491,6 @@ export default function BookDeliveryDialog() {
                         </div>
                       </div>
                     </div>
-                    <aside className="booking-recent-addresses booking-recent-addresses-inline">
-                      <h3>Previously used addresses</h3>
-                      <p>Choose an address to fill in the pickup location.</p>
-                      {recentAddresses.map(({ label, address, icon: Icon }) => (
-                        <button
-                          className="booking-saved-address"
-                          key={label}
-                          type="button"
-                          onClick={() => {
-                            idempotencyKeyRef.current = null;
-                            setPickupAddress(address);
-                          }}
-                        >
-                          <span className="booking-saved-address-icon">
-                            <Icon aria-hidden="true" />
-                          </span>
-                          <span className="booking-saved-address-copy">
-                            <strong>{label}</strong>
-                            <small>{address}</small>
-                          </span>
-                          <span className="booking-saved-address-actions">
-                            Use pickup
-                          </span>
-                        </button>
-                      ))}
-                    </aside>
                     <p className="booking-coverage-note">
                       For now, delivery requests are accepted within Lagos.
                     </p>
