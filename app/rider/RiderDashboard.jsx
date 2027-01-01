@@ -15,6 +15,7 @@ import {
   FaShippingFast,
   FaSignOutAlt,
   FaTachometerAlt,
+  FaTimes,
   FaUser,
   FaWallet,
 } from "react-icons/fa";
@@ -26,6 +27,7 @@ import {
   normalizeStatus,
 } from "@/lib/deliveryStatus";
 import { sessionFetch } from "@/lib/session";
+import TripsChart from "@/components/rider/TripsChart";
 
 const navigation = [
   { id: "dashboard", label: "Dashboard", icon: FaTachometerAlt },
@@ -45,6 +47,7 @@ const sectionTitles = Object.fromEntries(
 
 const LIVE_REFRESH_INTERVAL_MS = 15 * 1000;
 const WENT_ONLINE_KEY = "ah_rider_went_online";
+const SETUP_CLOSED_KEY = "ah_rider_setup_closed";
 const MIN_INCIDENT_DESCRIPTION = 10;
 
 const PERIODS = [
@@ -229,6 +232,14 @@ function ResourceFeedback({ loading, error, onRetry }) {
   return null;
 }
 
+function readClosedSetup() {
+  try {
+    return window.localStorage.getItem(SETUP_CLOSED_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
 function DashboardView({
   user,
   setActiveSection,
@@ -241,6 +252,7 @@ function DashboardView({
   const bookingsResource = useApiResource("/api/rider/delivery-bookings?pageSize=1");
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [closedSetup, setClosedSetup] = useState(readClosedSetup);
   const dashboard = resource.data?.dashboard || resource.data || {};
   const deliverySummary = bookingsResource.data?.summary;
   const onboarding =
@@ -251,6 +263,22 @@ function DashboardView({
   const onboardingMissing = Array.isArray(onboarding.missing)
     ? onboarding.missing
     : [];
+  // Setup is finished once nothing is missing. A closed card stays closed until
+  // the list of missing items changes.
+  const setupComplete = Array.isArray(onboarding.missing)
+    ? onboarding.missing.length === 0
+    : onboarding.status === "active";
+  const setupKey = [user.id || user.email, ...onboardingMissing].join("|");
+  const showSetup =
+    Boolean(onboardingResource.data) && !setupComplete && closedSetup !== setupKey;
+  const closeSetup = () => {
+    setClosedSetup(setupKey);
+    try {
+      window.localStorage.setItem(SETUP_CLOSED_KEY, setupKey);
+    } catch {
+      // Storage can be blocked; the card still closes for this visit.
+    }
+  };
   const accountStatus =
     typeof onboarding.status === "string"
       ? onboarding.status.replaceAll("_", " ")
@@ -317,23 +345,25 @@ function DashboardView({
         </button>
       </section>
 
-      <section
-        aria-labelledby="rider-onboarding-status-title"
-        className="rider-portal-card rider-onboarding-status"
-      >
-        <div className="rider-portal-card-heading">
-          <div>
-            <p className="admin-eyebrow">ACCOUNT SETUP</p>
-            <h2 id="rider-onboarding-status-title">Onboarding status</h2>
+      {showSetup && (
+        <section
+          aria-labelledby="rider-onboarding-status-title"
+          className="rider-portal-card rider-onboarding-status"
+        >
+          <div className="rider-portal-card-heading">
+            <div>
+              <p className="admin-eyebrow">ACCOUNT SETUP</p>
+              <h2 id="rider-onboarding-status-title">Onboarding status</h2>
+            </div>
+            <button
+              aria-label="Close account setup"
+              className="rider-setup-close"
+              onClick={closeSetup}
+              type="button"
+            >
+              <FaTimes aria-hidden="true" />
+            </button>
           </div>
-          <FaCheckCircle aria-hidden="true" />
-        </div>
-        <ResourceFeedback
-          error={onboardingResource.error}
-          loading={onboardingResource.loading}
-          onRetry={onboardingResource.reload}
-        />
-        {!onboardingResource.loading && !onboardingResource.error && (
           <div className="rider-onboarding-status-content">
             <div className="rider-onboarding-status-summary">
               <div>
@@ -382,7 +412,7 @@ function DashboardView({
                 <strong>{documentStatus(onboarding.ninSlip)}</strong>
               </div>
             </div>
-            {onboardingMissing.length > 0 ? (
+            {onboardingMissing.length > 0 && (
               <div className="rider-onboarding-missing">
                 <h3>Still needed</h3>
                 <ul>
@@ -391,16 +421,10 @@ function DashboardView({
                   ))}
                 </ul>
               </div>
-            ) : (
-              <p className="rider-onboarding-complete" role="status">
-                {onboarding.status === "active"
-                  ? "Your onboarding is complete."
-                  : "No outstanding requirements. Your account is awaiting activation."}
-              </p>
             )}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {actionError && <p className="admin-booking-error" role="alert">{actionError}</p>}
       <ResourceFeedback
@@ -1004,6 +1028,8 @@ function ScheduleView({ online, setOnline, availabilityInitializing }) {
 function PerformanceView() {
   const [period, setPeriod] = useState("week");
   const resource = useApiResource(`/api/rider/performance?period=${encodeURIComponent(period)}`);
+  // Performance only has totals; the dated trips come with the earnings.
+  const tripsResource = useApiResource(`/api/rider/earnings?period=${encodeURIComponent(period)}`);
   const data = resource.data || {};
   const metrics = [
     ["Assignments", formatMetric(data.assignments)],
@@ -1039,6 +1065,18 @@ function PerformanceView() {
               </article>
             ))}
           </div>
+          <ResourceFeedback
+            error={tripsResource.error}
+            loading={tripsResource.loading}
+            onRetry={tripsResource.reload}
+          />
+          {!tripsResource.loading && !tripsResource.error && (
+            <TripsChart
+              from={tripsResource.data?.from}
+              period={period}
+              transactions={listFrom(tripsResource.data, ["transactions"])}
+            />
+          )}
           <p className="rider-portal-help-text">
             Average delivery time:{" "}
             {Number.isFinite(data.averageDeliveryMinutes)
