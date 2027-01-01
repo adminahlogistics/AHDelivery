@@ -11,6 +11,7 @@ import {
 } from "react-icons/fa";
 import Arrow from "@/components/site/Arrow";
 import Brand from "@/components/site/Brand";
+import { checkSession } from "@/lib/session";
 
 const links = [
   { label: "Services", href: "/#services" },
@@ -34,30 +35,16 @@ export default function LandingHeader() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) {
-          if (response.status === 401) {
-            if (active) {
-              setUser(null);
-              setSessionError("");
-              router.refresh();
-            }
-            return;
-          }
-          throw new Error(result.message || "Could not check your account.");
-        }
-        if (active) {
-          setUser(result.authenticated ? result.user : null);
-          setSessionError("");
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setSessionError(error.message || "Account status is unavailable.");
-        }
-      });
+    checkSession().then((session) => {
+      if (!active) return;
+      if (session.status === "unknown") {
+        setSessionError(session.message || "Account status is unavailable.");
+        return;
+      }
+      setUser(session.user || null);
+      setSessionError("");
+      if (session.expired) router.refresh();
+    });
 
     return () => {
       active = false;

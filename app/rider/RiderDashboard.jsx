@@ -25,6 +25,7 @@ import {
   isAcceptedByRider,
   normalizeStatus,
 } from "@/lib/deliveryStatus";
+import { sessionFetch } from "@/lib/session";
 
 const navigation = [
   { id: "dashboard", label: "Dashboard", icon: FaTachometerAlt },
@@ -64,7 +65,7 @@ const DELIVERY_FILTERS = [
 ];
 
 async function apiRequest(url, options) {
-  const response = await fetch(url, options);
+  const response = await sessionFetch(url, options);
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.success !== true) {
     throw new Error(result?.message || "The request could not be completed.");
@@ -1348,7 +1349,7 @@ export default function RiderDashboardContent({ user }) {
       requestInFlight = true;
 
       try {
-        const response = await fetch("/api/rider/profile", { cache: "no-store" });
+        const response = await sessionFetch("/api/rider/profile", { cache: "no-store" });
         const result = await response.json().catch(() => null);
         if (!response.ok || result?.success !== true) {
           throw new Error(result?.message || "Could not refresh your rider profile.");

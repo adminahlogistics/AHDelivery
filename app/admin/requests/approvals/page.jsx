@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { sessionFetch } from "@/lib/session";
 
 const FILTERS = [
   { value: "pending", label: "Pending" },
@@ -29,7 +30,7 @@ export default function RiderDocumentApprovalsPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/rider-approvals", {
+      const response = await sessionFetch("/api/admin/rider-approvals", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -65,7 +66,7 @@ export default function RiderDocumentApprovalsPage() {
     setSavingId(itemId);
     setError("");
     try {
-      const response = await fetch("/api/admin/rider-approvals", {
+      const response = await sessionFetch("/api/admin/rider-approvals", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

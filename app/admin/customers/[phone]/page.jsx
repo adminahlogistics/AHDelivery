@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { sessionFetch } from "@/lib/session";
 
 const currency = process.env.NEXT_PUBLIC_CURRENCY || "₦";
 const tabs = ["Profile", "KYC", "Wallet", "Order History"];
@@ -33,7 +34,7 @@ export default function CustomerDetailsPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/customers/${encodeURIComponent(phone)}`,
         { cache: "no-store" }
       );
@@ -73,7 +74,7 @@ export default function CustomerDetailsPage() {
     setSavingStatus(true);
     setError("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/customers/${encodeURIComponent(customer.phone)}`,
         {
           method: "PATCH",

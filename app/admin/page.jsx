@@ -20,6 +20,7 @@ import {
   isAcceptedByRider,
   normalizeStatus,
 } from "@/lib/deliveryStatus";
+import { sessionFetch } from "@/lib/session";
 
 // Matches the rider dashboard, so both sides see a change at the same pace.
 const REFRESH_INTERVAL_MS = 15000;
@@ -54,7 +55,7 @@ export default function AdminDashboard() {
   const loadBookings = useCallback(async (active = () => true) => {
     const updatesAtStart = updateCount.current;
     try {
-      const response = await fetch("/api/admin/delivery-bookings", {
+      const response = await sessionFetch("/api/admin/delivery-bookings", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -94,7 +95,7 @@ export default function AdminDashboard() {
     setRidersLoading(true);
     setRidersError("");
     try {
-      const response = await fetch("/api/delivery-bookings/riders", {
+      const response = await sessionFetch("/api/delivery-bookings/riders", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -258,7 +259,7 @@ export default function AdminDashboard() {
       const endpoint = isAssignment
         ? `/api/admin/deliveries/${encodeURIComponent(deliveryId)}/${isReassignment ? "reassign" : "assign"}`
         : "/api/admin/delivery-bookings";
-      const response = await fetch(endpoint, {
+      const response = await sessionFetch(endpoint, {
         method: isAssignment ? "POST" : "PATCH",
         headers: {
           "Content-Type": "application/json",

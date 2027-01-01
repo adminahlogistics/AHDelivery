@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { buildOrderQuery, getRemainingPayment } from "@/lib/deliveryPayment";
+import { sessionFetch } from "@/lib/session";
 
 const currency = process.env.NEXT_PUBLIC_CURRENCY || "₦";
 const formatAmount = (amount) => `${currency}${(amount || 0).toLocaleString()}`;
@@ -21,7 +22,7 @@ export default function OrderPaymentSummary({
     setIsLoading(true);
     setError("");
     setSummary(null);
-    fetch(
+    sessionFetch(
       `/api/delivery-bookings/payment?${buildOrderQuery({ batchReference, reference })}`,
       { cache: "no-store" }
     )

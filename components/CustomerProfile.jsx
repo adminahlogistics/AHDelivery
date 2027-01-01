@@ -14,6 +14,7 @@ import {
   FaUser,
   FaWallet,
 } from "react-icons/fa";
+import { checkSession, sessionFetch } from "@/lib/session";
 
 const tabs = [
   { id: "overview", label: "Overview", icon: FaBox },
@@ -99,13 +100,12 @@ export default function CustomerProfile() {
     setSessionLoading(true);
     setSessionError("");
     try {
-      const response = await fetch("/api/auth/session", { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || "Your account could not be loaded.");
+      const session = await checkSession();
+      if (session.status === "unknown") {
+        throw new Error(session.message || "Your account could not be loaded.");
       }
-      if (result.authenticated && result.user?.role === "customer") {
-        setUser(result.user);
+      if (session.user?.role === "customer") {
+        setUser(session.user);
       } else {
         setUser(null);
       }
@@ -128,7 +128,7 @@ export default function CustomerProfile() {
     if (statusFilter) params.set("status", statusFilter);
 
     try {
-      const response = await fetch(`/api/customer/deliveries?${params}`, {
+      const response = await sessionFetch(`/api/customer/deliveries?${params}`, {
         cache: "no-store",
       });
       const result = await response.json();

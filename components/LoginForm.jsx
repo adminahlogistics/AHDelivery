@@ -7,6 +7,15 @@ import { FaArrowRight, FaShippingFast } from "react-icons/fa";
 import LandingHeader from "@/components/LandingHeader";
 import AuthAside from "@/components/site/AuthAside";
 
+// Returns people to the page they were signed out of, if their account can open it.
+function getLandingPage(role) {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  const area =
+    role === "rider" ? "/rider" : role === "customer" ? "/profile" : "/admin";
+  if (next === area || next.startsWith(`${area}/`)) return next;
+  return role === "rider" ? "/rider" : "/";
+}
+
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -54,9 +63,7 @@ export default function LoginForm() {
         return;
       }
 
-      router.replace(
-        result.user.role?.trim().toLowerCase() === "rider" ? "/rider" : "/"
-      );
+      router.replace(getLandingPage(result.user.role?.trim().toLowerCase()));
     } catch {
       setError("We couldn't reach the login service. Please try again.");
     } finally {

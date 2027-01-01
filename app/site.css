@@ -484,6 +484,15 @@
   margin-top: 34px;
 }
 
+.site-account-button small {
+  display: block;
+  margin-top: 3px;
+  color: var(--site-grey);
+  font-family: var(--site-body);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .site-track {
   max-width: 620px;
   margin-top: 26px;

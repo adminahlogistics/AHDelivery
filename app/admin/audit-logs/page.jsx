@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sessionFetch } from "@/lib/session";
 
 export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -12,7 +13,7 @@ export default function AdminAuditLogsPage() {
       setIsLoading(true);
       setError("");
       try {
-        const response = await fetch("/api/admin/audit-logs", {
+        const response = await sessionFetch("/api/admin/audit-logs", {
           cache: "no-store",
         });
         const result = await response.json();

@@ -8,11 +8,12 @@ import {
   FaUsers,
 } from "react-icons/fa";
 import { getRiderHub, getRiderHubLabel, RIDER_HUBS } from "@/lib/riderZones";
+import { sessionFetch } from "@/lib/session";
 
 const RIDERS_PAGE_SIZE = 50;
 
 async function requestJson(url, options) {
-  const response = await fetch(url, options);
+  const response = await sessionFetch(url, options);
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.success !== true) {
     throw new Error(result?.message || "The request could not be completed.");

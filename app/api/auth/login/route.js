@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { BACKEND_URL } from "@/lib/backendProxy";
 
-const LOGIN_ENDPOINT = "https://ahlogisticsbe.onrender.com/api/auth/login";
+const LOGIN_ENDPOINT = `${BACKEND_URL}/api/auth/login`;
 
 export async function POST(request) {
   let payload;

@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { BACKEND_URL } from "@/lib/backendProxy";
 
-const ME_ENDPOINT = "https://ahlogisticsbe.onrender.com/api/auth/me";
-const REFRESH_ENDPOINT = "https://ahlogisticsbe.onrender.com/api/auth/refresh";
+const ME_ENDPOINT = `${BACKEND_URL}/api/auth/me`;
+const REFRESH_ENDPOINT = `${BACKEND_URL}/api/auth/refresh`;
 
 export async function GET() {
   const cookieStore = await cookies();

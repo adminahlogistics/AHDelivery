@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sessionFetch } from "@/lib/session";
 
 const STEPS = [
   { title: "Contact details", description: "Basic rider information" },
@@ -43,7 +44,7 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
     let active = true;
     const loadProfile = async () => {
       try {
-        const response = await fetch(`/api/admin/riders/${riderId}`, {
+        const response = await sessionFetch(`/api/admin/riders/${riderId}`, {
           cache: "no-store",
         });
         const result = await response.json();
@@ -142,7 +143,7 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         }
       }
 
-      const response = await fetch(`/api/admin/riders/${activeRiderId}`, {
+      const response = await sessionFetch(`/api/admin/riders/${activeRiderId}`, {
         method: "PATCH",
         body,
       });
@@ -170,7 +171,7 @@ export default function RiderOnboardingWizard({ riderId, onClose, onSaved }) {
         setForm((current) => ({ ...current, bvn: "", nin: "" }));
       }
       if (step === 1 || step === 2) {
-        const profileResponse = await fetch(
+        const profileResponse = await sessionFetch(
           `/api/admin/riders/${savedRiderId}`,
           { cache: "no-store" }
         );

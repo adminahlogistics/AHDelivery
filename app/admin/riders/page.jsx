@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FaEllipsisV, FaSearch, FaUserPlus } from "react-icons/fa";
 import RiderOnboardingWizard from "@/components/admin/RiderOnboardingWizard";
 import { getRiderHub, getRiderHubLabel, RIDER_HUBS } from "@/lib/riderZones";
+import { sessionFetch } from "@/lib/session";
 
 export default function AdminRidersPage() {
   const [riders, setRiders] = useState([]);
@@ -52,7 +53,7 @@ export default function AdminRidersPage() {
       if (status) params.set("status", status);
       if (zone) params.set("zone", zone);
 
-      const response = await fetch(`/api/admin/riders?${params.toString()}`, {
+      const response = await sessionFetch(`/api/admin/riders?${params.toString()}`, {
         cache: "no-store",
       });
       const result = await response.json();
@@ -136,7 +137,7 @@ export default function AdminRidersPage() {
     setZoneSavingId(rider.id);
     setZoneErrors((current) => ({ ...current, [rider.id]: "" }));
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/riders/${encodeURIComponent(rider.id)}/zone`,
         {
           method: "PUT",
@@ -190,7 +191,7 @@ export default function AdminRidersPage() {
     setRiderActionError("");
     setRiderActionNotice("");
     try {
-      const response = await fetch("/api/admin/riders", {
+      const response = await sessionFetch("/api/admin/riders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -219,7 +220,7 @@ export default function AdminRidersPage() {
     setRiderActionError("");
     setRiderActionNotice("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/riders/${encodeURIComponent(rider.id)}/document-reminder`,
         { method: "POST" }
       );
@@ -252,7 +253,7 @@ export default function AdminRidersPage() {
     const normalizedEmail = inviteEmail.trim().toLowerCase();
     setIsInviting(true);
     try {
-      const response = await fetch("/api/admin/riders/invite", {
+      const response = await sessionFetch("/api/admin/riders/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: normalizedEmail }),

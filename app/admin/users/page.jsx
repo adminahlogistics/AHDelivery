@@ -10,6 +10,7 @@ import {
   FaUserPlus,
   FaUsers,
 } from "react-icons/fa";
+import { sessionFetch } from "@/lib/session";
 
 const ADMIN_ROLES = [
   { label: "Operations", value: "operations" },
@@ -60,7 +61,7 @@ export default function AdminUsersPage() {
     setIsLoading(true);
     setLoadingError("");
     try {
-      const response = await fetch("/api/admin/staff", { cache: "no-store" });
+      const response = await sessionFetch("/api/admin/staff", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok || result?.success !== true) {
         throw new Error(result?.message || "Could not load staff accounts.");
@@ -104,7 +105,7 @@ export default function AdminUsersPage() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/admin/staff/invite", {
+      const response = await sessionFetch("/api/admin/staff/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -169,7 +170,7 @@ export default function AdminUsersPage() {
     setBusyStaffId(member.id);
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/staff/${encodeURIComponent(member.id)}`,
         {
           method: "PATCH",
@@ -203,7 +204,7 @@ export default function AdminUsersPage() {
     setNotice("");
     setBusyInviteId(invite.id);
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/staff/invites/${encodeURIComponent(invite.id)}`,
         { method: "DELETE" }
       );

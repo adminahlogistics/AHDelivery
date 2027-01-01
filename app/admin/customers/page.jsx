@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FaSearch, FaUsers } from "react-icons/fa";
+import { sessionFetch } from "@/lib/session";
 
 const formatCustomerDate = (date) => {
   const value = date ? new Date(date) : new Date();
@@ -37,7 +38,7 @@ export default function CustomersPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/customers", { cache: "no-store" })
+    sessionFetch("/api/admin/customers", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || !result.success) {
@@ -87,7 +88,7 @@ export default function CustomersPage() {
     setBlockError("");
     setUpdatingPhone(customer.phone);
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/customers/${encodeURIComponent(customer.phone)}`,
         {
           method: "PATCH",

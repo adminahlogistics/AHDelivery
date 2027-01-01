@@ -173,8 +173,14 @@ export default async function Home() {
               <div className="site-actions" data-reveal="rise" id="booking">
                 <BookDeliveryDialog />
                 {!isSignedIn && (
-                  <Link className="site-button is-outline" href="/register">
-                    New to AH? Get started
+                  <Link
+                    className="site-button is-outline site-account-button"
+                    href="/register"
+                  >
+                    <span>
+                      Create an account
+                      <small>to see all your deliveries</small>
+                    </span>
                   </Link>
                 )}
               </div>

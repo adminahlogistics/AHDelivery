@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import RiderOnboardingWizard from "@/components/admin/RiderOnboardingWizard";
 import { getRiderHubLabel } from "@/lib/riderZones";
+import { sessionFetch } from "@/lib/session";
 
 const TABS = [
   "Profile",
@@ -85,7 +86,7 @@ export default function RiderDetailsPage() {
     setListRecord(null);
     let profileLoaded = false;
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/riders/${encodeURIComponent(riderId)}`,
         { cache: "no-store" }
       );
@@ -107,7 +108,7 @@ export default function RiderDetailsPage() {
           page: "1",
           pageSize: "100",
         });
-        const listResponse = await fetch(
+        const listResponse = await sessionFetch(
           `/api/admin/riders?${params.toString()}`,
           { cache: "no-store" }
         );
@@ -176,7 +177,7 @@ export default function RiderDetailsPage() {
               ? "/completed"
               : "";
 
-        const response = await fetch(
+        const response = await sessionFetch(
           `/api/admin/riders/${encodeURIComponent(
             riderId
           )}/deliveries${deliveryKind}?${params.toString()}`,
@@ -226,7 +227,7 @@ export default function RiderDetailsPage() {
     setStatusError("");
     setStatusNotice("");
     try {
-      const response = await fetch("/api/admin/riders", {
+      const response = await sessionFetch("/api/admin/riders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ riderId: profile.id || riderId, status: nextStatus }),
@@ -258,7 +259,7 @@ export default function RiderDetailsPage() {
     setStatusError("");
     setStatusNotice("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/admin/riders/${encodeURIComponent(profile.id || riderId)}/document-reminder`,
         { method: "POST" }
       );

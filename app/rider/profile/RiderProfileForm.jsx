@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { sessionFetch } from "@/lib/session";
 
 const DOCUMENT_TYPES = [
   ["governmentId", "Government-issued ID"],
@@ -37,7 +38,7 @@ export default function RiderProfileForm({ user }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/rider/profile", { cache: "no-store" })
+    sessionFetch("/api/rider/profile", { cache: "no-store" })
       .then((response) =>
         readResponse(response, "Could not load your rider profile.")
       )
@@ -96,7 +97,7 @@ export default function RiderProfileForm({ user }) {
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/rider/profile", {
+      const response = await sessionFetch("/api/rider/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -131,7 +132,7 @@ export default function RiderProfileForm({ user }) {
     try {
       const body = new FormData();
       body.append("file", file);
-      const response = await fetch(
+      const response = await sessionFetch(
         `/api/rider/profile/documents/${encodeURIComponent(documentType)}`,
         { method: "PUT", body }
       );
